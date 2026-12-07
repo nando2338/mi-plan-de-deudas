@@ -22,7 +22,8 @@ test("3.1: versión, caché, plugin de AdMob y configuración de Android", () =>
   assert.match(pkg.dependencies["@capacitor-community/admob"], /^\^8\./);
   assert.match(read("android/app/build.gradle"), /versionName "3\.1\.0"/);
   assert.match(read("android/app/src/main/AndroidManifest.xml"), /com\.google\.android\.gms\.ads\.APPLICATION_ID" android:value="@string\/admob_app_id"/);
-  assert.match(read("android/app/src/main/res/values/strings.xml"), /<string name="admob_app_id">ca-app-pub-\d+~\d+<\/string>/);
+  assert.match(read("android/app/src/main/res/values/strings.xml"), /<string name="admob_app_id">ca-app-pub-5613295828939818~8018903770<\/string>/);
+  assert.equal(read("dist/app-ads.txt").trim(), "google.com, pub-5613295828939818, DIRECT, f08c47fec0942fa0");
   assert.match(read("android/capacitor.settings.gradle"), /capacitor-community-admob/);
   assert.match(read("dist/ads.js"), /ADS_ENABLED\s*=\s*false/, "en la web siguen apagados");
 });
@@ -78,8 +79,8 @@ test("app: sin consentimiento requerido, inicia AdMob y muestra el banner de pru
   assert.deepEqual(b.names().slice(0, 2), ["requestConsentInfo", "initialize"]);
   assert.ok(!b.names().includes("showConsentForm"));
   const opts = b.calls.find((c) => c[0] === "showBanner")[1];
-  assert.equal(opts.adId, "ca-app-pub-3940256099942544/6300978111");
-  assert.equal(opts.isTesting, true);
+  assert.equal(opts.adId, "ca-app-pub-5613295828939818/9004682382");
+  assert.equal(opts.isTesting, false);
   assert.equal(opts.adSize, "BANNER");
   assert.equal(opts.position, "BOTTOM_CENTER");
   assert.equal(opts.margin, 67, "64 px de la navegación + 3 px para centrar 50 px en 56 px");

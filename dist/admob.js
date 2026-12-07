@@ -8,11 +8,11 @@
    Si el formulario de privacidad es obligatorio, agrega el botón «Opciones de privacidad de anuncios» en Más. */
 (function () {
   "use strict";
-  /* IDs de AdMob. Mientras sean los de prueba de Google, los anuncios dicen «Test Ad» y no generan ingresos.
-     Antes de publicar: poner aquí el ID del bloque de anuncios de banner (ca-app-pub-XXXX/YYYY) y el ID de la
-     app en android/app/src/main/res/values/strings.xml (admob_app_id). */
+  /* IDs de AdMob de SolviPath (cuenta pub-5613295828939818). El ID de la app está en
+     android/app/src/main/res/values/strings.xml (admob_app_id). Para probar sin generar clics inválidos,
+     agrega tu celular en AdMob → Configuración → Dispositivos de prueba; nunca toques tus propios anuncios. */
   const TEST_BANNER_ID = "ca-app-pub-3940256099942544/6300978111";
-  const BANNER_ID = TEST_BANNER_ID;
+  const BANNER_ID = "ca-app-pub-5613295828939818/9004682382"; // «Banner inferior»
   const IS_TEST = BANNER_ID === TEST_BANNER_ID;
   const BANNER_HEIGHT = 50;
 

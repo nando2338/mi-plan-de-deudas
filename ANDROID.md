@@ -98,11 +98,11 @@ Solo en la app de Android (`dist/admob.js`):
 3. El banner se oculta con un diálogo abierto y cerca de los botones de agregar, pagar y eliminar. No hay anuncios entre las tarjetas de deudas.
 4. Si Google pide opciones de privacidad, aparece el botón **Opciones de privacidad de anuncios** en Más.
 
-### Antes de publicar con anuncios reales
+### IDs y pasos de publicación
 
-- Cambia el ID de **prueba** de la app en `android/app/src/main/res/values/strings.xml` (`admob_app_id`, formato `ca-app-pub-XXXX~YYYY`).
-- Cambia el ID de prueba del banner en `dist/admob.js` (`BANNER_ID`, formato `ca-app-pub-XXXX/YYYY`).
-- Publica `https://www.solvipath.com/app-ads.txt` con tu ID de editor.
+- Cuenta de AdMob: `pub-5613295828939818`. ID de la app: `ca-app-pub-5613295828939818~8018903770` (en `strings.xml`). Banner «Banner inferior»: `ca-app-pub-5613295828939818/9004682382` (en `dist/admob.js`).
+- `dist/app-ads.txt` se publica en `https://www.solvipath.com/app-ads.txt` al llevar la 3.1 a `main`.
+- Para probar en tu celular sin clics inválidos: AdMob → Configuración → **Dispositivos de prueba**. Nunca toques tus propios anuncios.
+- Cuando la app esté en Google Play: AdMob → Aplicaciones → SolviPath → **Configuración de la app → Agregar tienda** y vincula `com.solvipath.app`.
 - Play Console: **Anuncios → Sí** y, en **Seguridad de los datos**, declara *ID de dispositivo o de publicidad* (recopilado y compartido, para publicidad) y *Diagnóstico* (recopilado, compartido).
 
-Mientras los IDs sean los de prueba, los anuncios dicen «Test Ad» y no generan ingresos.
