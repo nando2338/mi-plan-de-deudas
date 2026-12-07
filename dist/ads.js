@@ -1,4 +1,4 @@
-/* SolviPath 2.1 — espacio publicitario (AdSlot). SIN redes de anuncios: no hay SDK ni scripts de terceros.
+/* SolviPath 2.1 — espacio publicitario (AdSlot). SIN redes de anuncios en la web: no hay SDK ni scripts de terceros.
    - ADS_ENABLED = false (por defecto): no se dibuja nada y no ocupa espacio.
    - Con ?ads=1 en la URL (solo para revisar el diseño) se dibuja una caja punteada
      con el texto "Espacio publicitario".
@@ -6,6 +6,9 @@
      recuperar contraseña, agregar/pagar/eliminar), ni a menos de 16 px de los botones
      "Agregar deuda", "Registrar pago"/"Pagar" y "Eliminar".
    - Las páginas /privacidad.html, /terminos.html y /eliminar-cuenta.html no cargan este archivo.
+   - 3.1: en la app de Android, el módulo de anuncios nativos (ver index.html) llama MPDDAds.setNative(true) cuando hay permiso para pedir anuncios.
+     Entonces la barra (sin texto) solo reserva el espacio y el banner nativo se dibuja encima;
+     ese módulo lo oculta o lo muestra según onBar(). La tarjeta entre deudas sigue apagada en la app.
    Uso: MPDDAds.createSlot("bar" | "card") devuelve el elemento o null si no debe mostrarse. */
 (function () {
   "use strict";
@@ -15,7 +18,10 @@
   const preview = /[?&]ads=1(?:&|$)/.test(location.search || "");
 
   const isPremium = () => !!(window.MPDDMembership && window.MPDDMembership.isPremium());
-  const enabled = () => (ADS_ENABLED || preview) && !isPremium();
+  let nativeAds = false;
+  const listeners = [];
+  const enabled = () => (ADS_ENABLED || preview || nativeAds) && !isPremium();
+  const cardsEnabled = () => (ADS_ENABLED || preview) && !isPremium();
   const lang = () => (document.documentElement.lang === "en" ? "en" : "es");
 
   function createSlot(kind) {
@@ -75,6 +81,7 @@
       document.body.classList.remove("has-ad-bar");
       document.body.style.removeProperty("--ad-bar-space");
     }
+    let state = { visible: false, bottom: 0, height: 0 };
     if (bar) {
       placeBar();
       const rect = bar.getBoundingClientRect();
@@ -86,7 +93,14 @@
           break;
         }
       }
-      bar.style.visibility = dialogOpen || near ? "hidden" : "visible";
+      const visible = !(dialogOpen || near);
+      bar.style.visibility = visible ? "visible" : "hidden";
+      state = { visible, bottom: Math.max(0, Math.round(window.innerHeight - rect.bottom)), height: Math.round(rect.height) };
+    }
+    for (const fn of listeners) {
+      try {
+        fn(state);
+      } catch (_) {}
     }
     syncCard();
   }
@@ -102,7 +116,7 @@
     if (!list) return;
     const existing = list.querySelector(":scope > .ad-slot--card");
     const cards = Array.from(list.querySelectorAll(":scope > article.card"));
-    if (!enabled() || cards.length < 2) {
+    if (!cardsEnabled() || cards.length < 2) {
       if (existing) existing.remove();
       return;
     }
@@ -121,7 +135,15 @@
     const mo = new MutationObserver(schedule);
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "hidden", "disabled", "class"] });
   }
-  window.MPDDAds = Object.freeze({ ADS_ENABLED, preview, enabled, createSlot, refresh: update, SLOT_HEIGHT, GAP });
+  function setNative(on) {
+    nativeAds = !!on;
+    schedule();
+  }
+  function onBar(fn) {
+    if (typeof fn === "function") listeners.push(fn);
+    schedule();
+  }
+  window.MPDDAds = Object.freeze({ ADS_ENABLED, preview, enabled, createSlot, refresh: update, setNative, onBar, SLOT_HEIGHT, GAP });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

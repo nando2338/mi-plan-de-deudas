@@ -78,10 +78,10 @@ test("assetlinks.json listo para llenar con la huella SHA-256", () => {
   assert.ok(Array.isArray(a[0].target.sha256_cert_fingerprints));
 });
 
-test("versión 3.0 y caché del service worker v3.0; la web incluye native.js/native.css", () => {
-  assert.match(read("dist/app-version.js"), /VERSION='3\.0'/);
-  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.0'/);
-  assert.match(read("dist/sw.js"), /'\/native\.js','\/native\.css'/);
+test("versión 3.x y caché del service worker v3.x; la web incluye native.js/native.css", () => {
+  assert.match(read("dist/app-version.js"), /VERSION='3\.\d+'/);
+  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.\d+'/);
+  assert.match(read("dist/sw.js"), /'\/native\.js',('\/admob\.js',)?'\/native\.css'/);
   assert.match(read("dist/index.html"), /href="\/native\.css"/);
   assert.match(read("dist/index.html"), /src="\/native\.js" defer/);
   assert.match(read("dist/existing-install.js"), /Capacitor[\s\S]*isNativePlatform[\s\S]*serviceWorker\.register/);
