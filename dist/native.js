@@ -127,16 +127,20 @@
     App.addListener("appUrlOpen", (e) => onUrl(e && e.url));
     // Si la app se abrió desde el enlace (estaba cerrada), lo procesa al iniciar.
     if (App.getLaunchUrl) App.getLaunchUrl().then((r) => r && r.url && onUrl(r.url)).catch(() => {});
-    App.addListener("resume", () => setTimeout(() => rescheduleSoon(), 0));
+    App.addListener("resume", () => setTimeout(() => {
+      clearDelivered();
+      rescheduleSoon();
+    }, 0));
   }
 
   /* ---- Notificaciones locales: recordatorios de pago (funcionan con la app cerrada) ---- */
   const CHANNEL = "recordatorios-pago";
   const OPT_KEY = "mpdd-foreground-notices-enabled-v1";
+  const ASKED_KEY = "mpdd-native-permiso-pedido-v1"; // el permiso se pide solo una vez de forma automática
   const HORIZON_DAYS = 45;
   const T = {
-    es: { title: "Avisos de pago en este teléfono", intro: "SolviPath te avisa de tus pagos aunque la app esté cerrada. Se programan en el teléfono y no necesitan conexión.", enable: "Activar avisos", disable: "Desactivar avisos", time: "Hora del aviso", days: "Avisar con anticipación", d1: "1 día antes", d3: "3 días antes", d7: "7 días antes", on: "Avisos activados.", off: "Avisos desactivados.", denied: "El permiso de notificaciones está desactivado. Actívalo en los ajustes del teléfono para recibir avisos.", err: "No se pudieron programar los avisos.", channel: "Recordatorios de pago", chDesc: "Avisos de pagos y gastos fijos próximos", nTitle: "SolviPath", count: (n) => "Avisos programados: " + n + "." },
-    en: { title: "Payment alerts on this phone", intro: "SolviPath alerts you about your payments even when the app is closed. They are scheduled on the phone and need no connection.", enable: "Turn on alerts", disable: "Turn off alerts", time: "Alert time", days: "Notify in advance", d1: "1 day before", d3: "3 days before", d7: "7 days before", on: "Alerts turned on.", off: "Alerts turned off.", denied: "Notification permission is off. Turn it on in the phone settings to receive alerts.", err: "Alerts could not be scheduled.", channel: "Payment reminders", chDesc: "Alerts for upcoming payments and fixed expenses", nTitle: "SolviPath", count: (n) => "Scheduled alerts: " + n + "." },
+    es: { title: "Avisos de pago en este teléfono", intro: "SolviPath te avisa de tus pagos aunque la app esté cerrada, y el ícono de la app muestra cuántos avisos tienes. Se programan en el teléfono y no necesitan conexión.", enable: "Activar avisos", disable: "Desactivar avisos", time: "Hora del aviso", days: "Avisar con anticipación", d1: "1 día antes", d3: "3 días antes", d7: "7 días antes", on: "Avisos activados.", off: "Avisos desactivados.", denied: "El permiso de notificaciones está desactivado. Actívalo en los ajustes del teléfono para recibir avisos.", err: "No se pudieron programar los avisos.", channel: "Recordatorios de pago", chDesc: "Avisos de pagos y gastos fijos próximos", nTitle: "SolviPath", count: (n) => "Avisos programados: " + n + "." },
+    en: { title: "Payment alerts on this phone", intro: "SolviPath alerts you about your payments even when the app is closed, and the app icon shows how many alerts you have. They are scheduled on the phone and need no connection.", enable: "Turn on alerts", disable: "Turn off alerts", time: "Alert time", days: "Notify in advance", d1: "1 day before", d3: "3 days before", d7: "7 days before", on: "Alerts turned on.", off: "Alerts turned off.", denied: "Notification permission is off. Turn it on in the phone settings to receive alerts.", err: "Alerts could not be scheduled.", channel: "Payment reminders", chDesc: "Alerts for upcoming payments and fixed expenses", nTitle: "SolviPath", count: (n) => "Scheduled alerts: " + n + "." },
   };
   const tx = () => T[lang()];
   const S = () => window.MPDDSchedule;
@@ -234,7 +238,7 @@
         seen.add(e.key);
         const when = at(e.date, cfg.time);
         if (when.getTime() <= now) continue;
-        list.push({ id: hash(e.key), title: tx().nTitle, body: e.body, channelId: CHANNEL, schedule: { at: when, allowWhileIdle: true }, smallIcon: "ic_stat_solvipath" });
+        list.push({ id: hash(e.key), title: tx().nTitle, body: e.body, channelId: CHANNEL, schedule: { at: when, allowWhileIdle: true }, smallIcon: "ic_stat_solvipath", badge: 1 }); // badge: cada aviso suma 1 al número del ícono
       }
       list.sort((a, b) => a.schedule.at - b.schedule.at);
       const batch = list.slice(0, 60); // Android limita las alarmas por app; se reprograma al abrir la app.
@@ -249,6 +253,45 @@
       }
     }
   }
+  /* Al abrir la app los avisos ya entregados se dan por vistos: se quitan de la barra y el número del ícono vuelve a 0.
+     La agenda y la pestaña Inicio siguen mostrando lo pendiente. */
+  function clearDelivered() {
+    try {
+      if (LN && LN.removeAllDeliveredNotifications) LN.removeAllDeliveredNotifications().catch(() => {});
+    } catch (_) {}
+  }
+  clearDelivered();
+
+  /* Primera vez: si hay deudas o gastos fijos y la persona nunca activó ni desactivó los avisos,
+     se pide el permiso una sola vez y, si lo concede, los avisos quedan activados. */
+  function hasData() {
+    try {
+      if (window.MPDDApp && !window.MPDDApp.isLocked() && window.MPDDApp.debts().length) return true;
+    } catch (_) {}
+    try {
+      if (window.MPDDGastos && window.MPDDGastos.list().length) return true;
+    } catch (_) {}
+    return false;
+  }
+  let asking = false;
+  async function autoAsk() {
+    if (!LN || asking) return;
+    try {
+      if (localStorage.getItem(OPT_KEY) !== null || localStorage.getItem(ASKED_KEY) !== null || !hasData()) return;
+      asking = true;
+      localStorage.setItem(ASKED_KEY, "1");
+      const p = await permission(true);
+      if (p !== "granted") return;
+      localStorage.setItem(OPT_KEY, "true");
+      const n = await reschedule();
+      if (statusEl) statusEl.textContent = tx().on + " " + tx().count(n);
+    } catch (_) {
+    } finally {
+      asking = false;
+    }
+  }
+  window.MPDDNative.autoAsk = autoAsk;
+
   let timer = null;
   function rescheduleSoon() {
     clearTimeout(timer);
@@ -329,7 +372,8 @@
     if (enabled()) rescheduleSoon();
     on.addEventListener("click", async () => {
       try {
-        const p = await permission(true); // el permiso se pide solo aquí, después de que la persona toca el botón
+        localStorage.setItem(ASKED_KEY, "1");
+        const p = await permission(true); // también se pide aquí, cuando la persona toca el botón
         if (p !== "granted") {
           statusEl.textContent = tx().denied;
           return;
@@ -370,6 +414,9 @@
 
   // Reprograma cuando cambian las deudas, los pagos o los gastos.
   for (const ev of ["mpdd:localchange", "mpdd:gastoschange", "mpdd:avisoschange", "storage"]) doc.addEventListener(ev, () => enabled() && rescheduleSoon());
+  // Al agregar la primera deuda o gasto fijo se ofrece activar los avisos.
+  for (const ev of ["mpdd:localchange", "mpdd:gastoschange"]) doc.addEventListener(ev, () => setTimeout(autoAsk, 800));
+  setTimeout(autoAsk, 2500);
   window.addEventListener("storage", () => enabled() && rescheduleSoon());
   if (enabled()) setTimeout(rescheduleSoon, 3000);
 })();
