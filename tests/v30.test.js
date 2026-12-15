@@ -71,11 +71,12 @@ test("Workflow de GitHub Actions: APK de depuración y AAB firmado desde Secrets
   assert.doesNotMatch(w, /(KEYSTORE_PASSWORD|KEY_PASSWORD|KEY_ALIAS|KEYSTORE_BASE64):\s*(?!\$\{\{ secrets\.)\S/);
 });
 
-test("assetlinks.json listo para llenar con la huella SHA-256", () => {
+test("assetlinks.json con la huella SHA-256 de la firma de Google Play", () => {
   const a = JSON.parse(read("dist/.well-known/assetlinks.json"));
   assert.equal(a[0].target.package_name, "com.solvipath.app");
   assert.equal(a[0].target.namespace, "android_app");
   assert.ok(Array.isArray(a[0].target.sha256_cert_fingerprints));
+  assert.match(a[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
 });
 
 test("versión 3.x y caché del service worker v3.x; la web incluye native.js/native.css", () => {
