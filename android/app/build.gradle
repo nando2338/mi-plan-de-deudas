@@ -9,7 +9,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // versionCode: lo fija el workflow (VERSION_CODE = número de ejecución); en local vale 1.
         versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
-        versionName "3.0.0"
+        versionName "3.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

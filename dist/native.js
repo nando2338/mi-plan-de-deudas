@@ -127,16 +127,21 @@
     App.addListener("appUrlOpen", (e) => onUrl(e && e.url));
     // Si la app se abrió desde el enlace (estaba cerrada), lo procesa al iniciar.
     if (App.getLaunchUrl) App.getLaunchUrl().then((r) => r && r.url && onUrl(r.url)).catch(() => {});
-    App.addListener("resume", () => setTimeout(() => rescheduleSoon(), 0));
+    App.addListener("resume", () => setTimeout(() => {
+      tidyDelivered();
+      rescheduleSoon();
+    }, 0));
   }
 
   /* ---- Notificaciones locales: recordatorios de pago (funcionan con la app cerrada) ---- */
   const CHANNEL = "recordatorios-pago";
   const OPT_KEY = "mpdd-foreground-notices-enabled-v1";
+  const ASKED_KEY = "mpdd-native-permiso-pedido-v1"; // el permiso se pide solo una vez de forma automática
+  const MAP_KEY = "mpdd-native-avisos-v1"; // id del aviso → pago al que corresponde (para el número del ícono)
   const HORIZON_DAYS = 45;
   const T = {
-    es: { title: "Avisos de pago en este teléfono", intro: "SolviPath te avisa de tus pagos aunque la app esté cerrada. Se programan en el teléfono y no necesitan conexión.", enable: "Activar avisos", disable: "Desactivar avisos", time: "Hora del aviso", days: "Avisar con anticipación", d1: "1 día antes", d3: "3 días antes", d7: "7 días antes", on: "Avisos activados.", off: "Avisos desactivados.", denied: "El permiso de notificaciones está desactivado. Actívalo en los ajustes del teléfono para recibir avisos.", err: "No se pudieron programar los avisos.", channel: "Recordatorios de pago", chDesc: "Avisos de pagos y gastos fijos próximos", nTitle: "SolviPath", count: (n) => "Avisos programados: " + n + "." },
-    en: { title: "Payment alerts on this phone", intro: "SolviPath alerts you about your payments even when the app is closed. They are scheduled on the phone and need no connection.", enable: "Turn on alerts", disable: "Turn off alerts", time: "Alert time", days: "Notify in advance", d1: "1 day before", d3: "3 days before", d7: "7 days before", on: "Alerts turned on.", off: "Alerts turned off.", denied: "Notification permission is off. Turn it on in the phone settings to receive alerts.", err: "Alerts could not be scheduled.", channel: "Payment reminders", chDesc: "Alerts for upcoming payments and fixed expenses", nTitle: "SolviPath", count: (n) => "Scheduled alerts: " + n + "." },
+    es: { title: "Avisos de pago en este teléfono", intro: "SolviPath te avisa de tus pagos aunque la app esté cerrada, y el ícono de la app muestra cuántos pagos tienes pendientes, como los mensajes sin leer. Se programan en el teléfono y no necesitan conexión.", enable: "Activar avisos", disable: "Desactivar avisos", time: "Hora del aviso", days: "Avisar con anticipación", d1: "1 día antes", d3: "3 días antes", d7: "7 días antes", on: "Avisos activados.", off: "Avisos desactivados.", denied: "El permiso de notificaciones está desactivado. Actívalo en los ajustes del teléfono para recibir avisos.", err: "No se pudieron programar los avisos.", channel: "Recordatorios de pago", chDesc: "Avisos de pagos y gastos fijos próximos", nTitle: "SolviPath", count: (n) => "Avisos programados: " + n + "." },
+    en: { title: "Payment alerts on this phone", intro: "SolviPath alerts you about your payments even when the app is closed, and the app icon shows how many payments are pending, like unread messages. They are scheduled on the phone and need no connection.", enable: "Turn on alerts", disable: "Turn off alerts", time: "Alert time", days: "Notify in advance", d1: "1 day before", d3: "3 days before", d7: "7 days before", on: "Alerts turned on.", off: "Alerts turned off.", denied: "Notification permission is off. Turn it on in the phone settings to receive alerts.", err: "Alerts could not be scheduled.", channel: "Payment reminders", chDesc: "Alerts for upcoming payments and fixed expenses", nTitle: "SolviPath", count: (n) => "Scheduled alerts: " + n + "." },
   };
   const tx = () => T[lang()];
   const S = () => window.MPDDSchedule;
@@ -151,6 +156,36 @@
     let h = 0;
     for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
     return Math.abs(h) % 2000000000;
+  }
+  /* ¿Sigue pendiente la cuota de esta deuda con vencimiento `due`? (sin pago registrado y con saldo) */
+  function debtPending(debt, due, today) {
+    if (!debt || !(Number(debt.balance) > 0)) return false;
+    try {
+      const inst = S().installments([debt], { from: due, to: due, today }).find((i) => i.dueDate === due);
+      if (inst && inst.payment) return false;
+    } catch (_) {}
+    return true;
+  }
+  function gastoPending(id, due, today) {
+    try {
+      const list = window.MPDDGastos.list();
+      if (!list.some((g) => String(g.id) === id)) return false;
+      const o = window.MPDDGastosCore.occurrences(list, { from: due, to: due, today }).find((x) => String(x.gastoId) === id && x.dueDate === due);
+      return !(o && o.payment);
+    } catch (_) {
+      return true;
+    }
+  }
+  /* El aviso sigue contando en el ícono solo si es de un pago que todavía no se registró. */
+  function stillPending(pay, today) {
+    const [kind, rawId, due] = String(pay || "").split("|");
+    if (kind === "deuda") {
+      if (!window.MPDDApp || window.MPDDApp.isLocked()) return true;
+      const debt = window.MPDDApp.debts().find((d) => String(d.id) === rawId);
+      return debtPending(debt, due, today);
+    }
+    if (kind === "gasto") return gastoPending(rawId, due, today);
+    return false; // fecha de corte u otro aviso informativo: se da por visto al abrir la app
   }
   function collect() {
     const R = window.DebtReminders;
@@ -176,7 +211,11 @@
       } catch (_) {
         evs = [];
       }
-      for (const e of evs) out.push({ key: e.key, date: e.notifyDate, body: R.message(e, lang()) });
+      for (const e of evs) {
+        const pay = (e.kind === "payment" ? "deuda|" : "corte|") + String(debt.id) + "|" + e.targetDate;
+        if (e.kind === "payment" && !debtPending(debt, e.targetDate, today)) continue; // ya pagado: no se avisa
+        out.push({ key: e.key, pay, date: e.notifyDate, body: R.message(e, lang()) });
+      }
     }
     // Gastos fijos: se evalúa cada día del horizonte con las mismas reglas de la app.
     try {
@@ -184,7 +223,7 @@
         const list = window.MPDDGastos.list();
         for (let i = 0; i <= HORIZON_DAYS; i++) {
           const day = R.shift(today, i);
-          for (const g of window.MPDDGastosCore.reminders(list, { today: day, daysBefore: cfg.daysBefore })) out.push({ key: g.key, date: day, body: window.MPDDGastosCore.reminderMessage(g, lang()) });
+          for (const g of window.MPDDGastosCore.reminders(list, { today: day, daysBefore: cfg.daysBefore })) out.push({ key: g.key, pay: "gasto|" + String(g.gastoId) + "|" + g.dueDate, date: day, body: window.MPDDGastosCore.reminderMessage(g, lang()) });
         }
       }
     } catch (_) {}
@@ -234,10 +273,16 @@
         seen.add(e.key);
         const when = at(e.date, cfg.time);
         if (when.getTime() <= now) continue;
-        list.push({ id: hash(e.key), title: tx().nTitle, body: e.body, channelId: CHANNEL, schedule: { at: when, allowWhileIdle: true }, smallIcon: "ic_stat_solvipath" });
+        list.push({ id: hash(e.key), pay: e.pay, title: tx().nTitle, body: e.body, channelId: CHANNEL, schedule: { at: when, allowWhileIdle: true }, smallIcon: "ic_stat_solvipath", badge: 1 }); // badge: cada pago pendiente suma 1 al número del ícono
       }
       list.sort((a, b) => a.schedule.at - b.schedule.at);
       const batch = list.slice(0, 60); // Android limita las alarmas por app; se reprograma al abrir la app.
+      const map = readMap();
+      for (const n of batch) {
+        map[n.id] = { p: n.pay, t: n.schedule.at.getTime() };
+        delete n.pay;
+      }
+      writeMap(map);
       if (batch.length) await LN.schedule({ notifications: batch });
       lastCount = batch.length;
       return lastCount;
@@ -249,6 +294,98 @@
       }
     }
   }
+  function readMap() {
+    try {
+      const m = JSON.parse(localStorage.getItem(MAP_KEY) || "{}");
+      return m && typeof m === "object" && !Array.isArray(m) ? m : {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function writeMap(m) {
+    try {
+      localStorage.setItem(MAP_KEY, JSON.stringify(m));
+    } catch (_) {}
+  }
+  /* Número del ícono = pagos pendientes (como los mensajes sin leer de WhatsApp).
+     Cada aviso entregado vale 1. Al abrir la app, al volver a ella y al registrar un pago:
+     - se quitan los avisos de pagos ya registrados, de deudas o gastos borrados y las fechas de corte;
+     - si un mismo pago tiene dos avisos (p. ej. 3 días antes y el mismo día), queda solo el más reciente.
+     Así el número baja solo cuando el pago se registra. */
+  let tidying = false;
+  async function tidyDelivered() {
+    if (!LN || !LN.getDeliveredNotifications || tidying) return;
+    tidying = true;
+    try {
+      const R = window.DebtReminders;
+      const today = R ? R.dateInZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone) : new Date().toISOString().slice(0, 10);
+      const res = await LN.getDeliveredNotifications();
+      const delivered = (res && res.notifications) || [];
+      const map = readMap();
+      const keep = new Map(); // pago → id del aviso que se queda
+      const remove = [];
+      for (const n of delivered) {
+        const entry = map[n.id];
+        const pay = entry && entry.p;
+        if (!pay || !stillPending(pay, today)) {
+          remove.push(n);
+          continue;
+        }
+        const item = { n, t: Number(entry.t) || 0 };
+        if (keep.has(pay)) {
+          const prev = keep.get(pay); // ambos son del mismo pago: queda el más reciente
+          const newer = item.t >= prev.t ? item : prev;
+          remove.push(newer === item ? prev.n : item.n);
+          keep.set(pay, newer);
+        } else keep.set(pay, item);
+      }
+      if (remove.length) {
+        if (LN.removeDeliveredNotifications) await LN.removeDeliveredNotifications({ notifications: remove });
+        else if (LN.removeDeliveredNotificationsById) await LN.removeDeliveredNotificationsById({ ids: remove.map((n) => n.id) });
+      }
+      // Olvida los avisos que ya no están ni programados ni en la barra.
+      const pending = await LN.getPending().catch(() => null);
+      const alive = new Set([...keep.values()].map((k) => String(k.n.id)).concat(((pending && pending.notifications) || []).map((n) => String(n.id))));
+      for (const id of Object.keys(map)) if (!alive.has(id)) delete map[id];
+      writeMap(map);
+    } catch (_) {
+    } finally {
+      tidying = false;
+    }
+  }
+  window.MPDDNative.tidyDelivered = tidyDelivered;
+  setTimeout(tidyDelivered, 1500);
+
+  /* Primera vez: si hay deudas o gastos fijos y la persona nunca activó ni desactivó los avisos,
+     se pide el permiso una sola vez y, si lo concede, los avisos quedan activados. */
+  function hasData() {
+    try {
+      if (window.MPDDApp && !window.MPDDApp.isLocked() && window.MPDDApp.debts().length) return true;
+    } catch (_) {}
+    try {
+      if (window.MPDDGastos && window.MPDDGastos.list().length) return true;
+    } catch (_) {}
+    return false;
+  }
+  let asking = false;
+  async function autoAsk() {
+    if (!LN || asking) return;
+    try {
+      if (localStorage.getItem(OPT_KEY) !== null || localStorage.getItem(ASKED_KEY) !== null || !hasData()) return;
+      asking = true;
+      localStorage.setItem(ASKED_KEY, "1");
+      const p = await permission(true);
+      if (p !== "granted") return;
+      localStorage.setItem(OPT_KEY, "true");
+      const n = await reschedule();
+      if (statusEl) statusEl.textContent = tx().on + " " + tx().count(n);
+    } catch (_) {
+    } finally {
+      asking = false;
+    }
+  }
+  window.MPDDNative.autoAsk = autoAsk;
+
   let timer = null;
   function rescheduleSoon() {
     clearTimeout(timer);
@@ -329,7 +466,8 @@
     if (enabled()) rescheduleSoon();
     on.addEventListener("click", async () => {
       try {
-        const p = await permission(true); // el permiso se pide solo aquí, después de que la persona toca el botón
+        localStorage.setItem(ASKED_KEY, "1");
+        const p = await permission(true); // también se pide aquí, cuando la persona toca el botón
         if (p !== "granted") {
           statusEl.textContent = tx().denied;
           return;
@@ -370,6 +508,11 @@
 
   // Reprograma cuando cambian las deudas, los pagos o los gastos.
   for (const ev of ["mpdd:localchange", "mpdd:gastoschange", "mpdd:avisoschange", "storage"]) doc.addEventListener(ev, () => enabled() && rescheduleSoon());
+  // Al agregar la primera deuda o gasto fijo se ofrece activar los avisos.
+  for (const ev of ["mpdd:localchange", "mpdd:gastoschange"]) doc.addEventListener(ev, () => setTimeout(autoAsk, 800));
+  // Al registrar un pago, su aviso sale de la barra y el número del ícono baja.
+  for (const ev of ["mpdd:localchange", "mpdd:gastoschange", "storage"]) doc.addEventListener(ev, () => setTimeout(tidyDelivered, 300));
+  setTimeout(autoAsk, 2500);
   window.addEventListener("storage", () => enabled() && rescheduleSoon());
   if (enabled()) setTimeout(rescheduleSoon, 3000);
 })();

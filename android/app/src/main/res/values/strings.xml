@@ -4,4 +4,6 @@
     <string name="title_activity_main">SolviPath</string>
     <string name="package_name">com.solvipath.app</string>
     <string name="custom_url_scheme">com.solvipath.app</string>
+    <!-- ID de la app SolviPath en AdMob (cuenta pub-5613295828939818) -->
+    <string name="admob_app_id">ca-app-pub-5613295828939818~8018903770</string>
 </resources>

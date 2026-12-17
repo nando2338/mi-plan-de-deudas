@@ -1,10 +1,10 @@
-# SolviPath para Android (versión 3.0)
+# SolviPath para Android (versión 3.1)
 
 La app de Android es la **misma web** de la carpeta `dist/` empaquetada con [Capacitor](https://capacitorjs.com). Netlify sigue publicando solo `dist/` (no cambió `netlify.toml`). Los archivos de Android están en `android/`.
 
 - appId: `com.solvipath.app` (no se puede cambiar después de publicar)
 - Capacitor 8.6, `minSdk 24`, `compileSdk 36`, **`targetSdk 36`** (el nivel que Google Play exige a apps nuevas desde el 31 de agosto de 2026).
-- Plugins: `@capacitor/app` (botón atrás y enlaces), `@capacitor/browser` (enlaces externos), `@capacitor/local-notifications` (avisos de pago).
+- Plugins: `@capacitor/app` (botón atrás y enlaces), `@capacitor/browser` (enlaces externos), `@capacitor/local-notifications` (avisos de pago), `@capacitor-community/admob` (anuncios, desde la 3.1).
 - Todo el código propio de la app nativa está en `dist/native.js` y `dist/native.css`; en la web no hacen nada.
 
 ## Cómo se compila
@@ -86,5 +86,27 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 - **Avisos con la app cerrada**: se programan en el teléfono hasta 60 avisos de los próximos 45 días y se reprograman al abrir la app, al cambiar deudas/pagos/gastos o los ajustes. Si no abres la app en más de ~45 días, se acaban.
 - **Sin service worker** dentro de la app (Capacitor ya sirve los archivos locales). Las actualizaciones llegan al publicar una versión nueva de la app.
 - `android:allowBackup="false"`: los datos y la sesión no se copian a copias de seguridad de Google.
-- `versionCode` = número de ejecución del workflow; `versionName` = 3.0.0.
-- ADS_ENABLED sigue en `false`; no hay AdMob ni Google Play Billing.
+- `versionCode` = número de ejecución del workflow; `versionName` = 3.1.0.
+- En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. No hay Google Play Billing.
+
+## Anuncios (AdMob, desde la 3.1)
+
+Solo en la app de Android (`dist/admob.js`):
+
+1. Al abrir la app se pide el estado de consentimiento (Google UMP). Si la ley lo exige (UE, Reino Unido, algunos estados de EE. UU.), aparece el formulario de Google; su texto se configura en **AdMob → Privacidad y mensajes**.
+2. Solo si se pueden pedir anuncios: se inicia el SDK y se muestra un banner de 320×50 justo encima de la navegación inferior. El espacio queda reservado para que no tape contenido.
+3. El banner se oculta con un diálogo abierto y cerca de los botones de agregar, pagar y eliminar. No hay anuncios entre las tarjetas de deudas.
+4. Si Google pide opciones de privacidad, aparece el botón **Opciones de privacidad de anuncios** en Más.
+
+### IDs y pasos de publicación
+
+- Cuenta de AdMob: `pub-5613295828939818`. ID de la app: `ca-app-pub-5613295828939818~8018903770` (en `strings.xml`). Banner «Banner inferior»: `ca-app-pub-5613295828939818/9004682382` (en `dist/admob.js`).
+- `dist/app-ads.txt` se publica en `https://www.solvipath.com/app-ads.txt` al llevar la 3.1 a `main`.
+- Para probar en tu celular sin clics inválidos: AdMob → Configuración → **Dispositivos de prueba**. Nunca toques tus propios anuncios.
+- Cuando la app esté en Google Play: AdMob → Aplicaciones → SolviPath → **Configuración de la app → Agregar tienda** y vincula `com.solvipath.app`.
+- Play Console: **Anuncios → Sí** y, en **Seguridad de los datos**, declara *ID de dispositivo o de publicidad* (recopilado y compartido, para publicidad) y *Diagnóstico* (recopilado, compartido).
+
+
+## Número en el ícono (desde la 3.1)
+
+Los avisos de pago llegan con la app cerrada y cada uno suma 1 al número del ícono (en los teléfonos cuyo lanzador muestra números; otros muestran un punto). Al abrir la app, al volver a ella y al registrar un pago, `dist/native.js` quita los avisos de pagos ya registrados, de fechas de corte y los repetidos del mismo pago. Así el número del ícono es la cantidad de pagos pendientes avisados, y baja cuando el pago se registra. No se programan avisos de cuotas ya pagadas.

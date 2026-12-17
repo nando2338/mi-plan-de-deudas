@@ -79,10 +79,10 @@ test("assetlinks.json con la huella SHA-256 de la firma de Google Play", () => {
   assert.match(a[0].target.sha256_cert_fingerprints[0], /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
 });
 
-test("versión 3.0 y caché del service worker v3.0; la web incluye native.js/native.css", () => {
-  assert.match(read("dist/app-version.js"), /VERSION='3\.0'/);
-  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.0'/);
-  assert.match(read("dist/sw.js"), /'\/native\.js','\/native\.css'/);
+test("versión 3.x y caché del service worker v3.x; la web incluye native.js/native.css", () => {
+  assert.match(read("dist/app-version.js"), /VERSION='3\.\d+'/);
+  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.\d+'/);
+  assert.match(read("dist/sw.js"), /'\/native\.js',('\/admob\.js',)?'\/native\.css'/);
   assert.match(read("dist/index.html"), /href="\/native\.css"/);
   assert.match(read("dist/index.html"), /src="\/native\.js" defer/);
   assert.match(read("dist/existing-install.js"), /Capacitor[\s\S]*isNativePlatform[\s\S]*serviceWorker\.register/);
@@ -101,7 +101,7 @@ test("en la web (sin Capacitor) native.js no hace nada", () => {
 
 /* ---------- dentro de la app (puente simulado) ---------- */
 function bridge() {
-  const b = { listeners: {}, exited: 0, opened: [], notifs: [], channels: [], cancelled: 0, perm: "prompt", permRequests: 0, swRegister: 0, swUnregister: 0, bars: [] };
+  const b = { listeners: {}, exited: 0, opened: [], notifs: [], channels: [], cancelled: 0, perm: "prompt", permRequests: 0, cleared: 0, delivered: [], removed: [], deliveredReads: 0, swRegister: 0, swUnregister: 0, bars: [] };
   b.install = (win) => {
     win.Capacitor = {
       isNativePlatform: () => true,
@@ -121,6 +121,13 @@ function bridge() {
           getPending: async () => ({ notifications: b.notifs.map((n) => ({ id: n.id })) }),
           cancel: async () => ((b.cancelled += b.notifs.length), (b.notifs = [])),
           schedule: async ({ notifications }) => b.notifs.push(...notifications),
+          removeAllDeliveredNotifications: async () => b.cleared++,
+          getDeliveredNotifications: async () => (b.deliveredReads++, { notifications: b.delivered.map((n) => ({ id: n.id })) }),
+          removeDeliveredNotifications: async ({ notifications }) => {
+            const ids = new Set(notifications.map((n) => n.id));
+            b.removed.push(...ids);
+            b.delivered = b.delivered.filter((n) => !ids.has(n.id));
+          },
         },
       },
     };
@@ -248,7 +255,7 @@ test("app nativa: avisos de pago — el permiso se pide al tocar el botón y se 
   const b = bridge();
   const h = nativeApp(b, { storage: { "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno", { due: "15" }), debt("d2", "Préstamo", { due: "28" })]) } });
   await waitFor(() => h.doc.getElementById("native-reminders"), { label: "bloque de avisos" });
-  assert.equal(b.permRequests, 0, "no se pide permiso al abrir la app");
+  assert.equal(b.permRequests, 0, "no se pide permiso apenas abre la app");
   const box = h.doc.getElementById("native-reminders");
   assert.equal(h.doc.getElementById("notificaciones-title").textContent, "Avisos de pago en este teléfono");
   box.querySelector("button").click(); // «Activar avisos»
@@ -280,4 +287,101 @@ test("app nativa: si el permiso de notificaciones se niega, no se programa nada 
   await waitFor(() => /permiso de notificaciones/.test(h.doc.querySelector("#native-reminders .status").textContent), { label: "mensaje" });
   assert.equal(b.notifs.length, 0);
   assert.notEqual(h.win.localStorage.getItem("mpdd-foreground-notices-enabled-v1"), "true");
+});
+
+/* ---------- avisos con la app cerrada: permiso automático una vez y número en el ícono ---------- */
+test("app nativa: con deudas, la primera vez se pide el permiso solo y los avisos quedan activados con número en el ícono", async () => {
+  const b = bridge();
+  const h = nativeApp(b, { storage: { "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno", { due: "15" }), debt("d2", "Préstamo", { due: "28" })]) } });
+  await waitFor(() => b.notifs.length > 0, { label: "avisos programados sin tocar nada", timeout: 8000 });
+  assert.equal(b.permRequests, 1);
+  assert.equal(h.win.localStorage.getItem("mpdd-foreground-notices-enabled-v1"), "true");
+  assert.equal(h.win.localStorage.getItem("mpdd-native-permiso-pedido-v1"), "1");
+  for (const n of b.notifs) assert.equal(n.badge, 1, "cada pago pendiente suma 1 al ícono");
+  const map = JSON.parse(h.win.localStorage.getItem("mpdd-native-avisos-v1"));
+  for (const n of b.notifs) assert.match(map[n.id].p, /^(deuda|corte)\|d[12]\|\d{4}-\d{2}-\d{2}$/, "cada aviso sabe de qué pago es");
+  assert.equal(b.cleared, 0, "abrir la app ya no borra el número: baja solo al registrar el pago");
+  await waitFor(() => b.deliveredReads >= 1, { label: "revisión de avisos entregados al abrir" });
+  const before = b.deliveredReads;
+  b.listeners.resume();
+  await waitFor(() => b.deliveredReads > before, { label: "revisión al volver a la app" });
+});
+
+test("app nativa: el permiso automático no se repite, no se pide sin deudas y respeta a quien desactivó los avisos", async () => {
+  // sin deudas ni gastos: no se pide
+  let b = bridge();
+  nativeApp(b, { storage: { "deudas-lang-v1": "es" } });
+  await settle(3200);
+  assert.equal(b.permRequests, 0, "sin datos no se pide permiso");
+  // ya se pidió antes (y lo negó): no se vuelve a pedir
+  b = bridge();
+  b.grant = false;
+  nativeApp(b, { storage: { "deudas-lang-v1": "es", "mpdd-native-permiso-pedido-v1": "1", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno")]) } });
+  await settle(3200);
+  assert.equal(b.permRequests, 0, "solo se pide una vez");
+  // desactivó los avisos a propósito: no se pide
+  b = bridge();
+  nativeApp(b, { storage: { "deudas-lang-v1": "es", "mpdd-foreground-notices-enabled-v1": "false", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno")]) } });
+  await settle(3200);
+  assert.equal(b.permRequests, 0, "se respeta la decisión de desactivar");
+  assert.equal(b.notifs.length, 0);
+});
+
+/* ---------- 3.1: número del ícono = pagos pendientes (como WhatsApp) ---------- */
+function ymd(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+test("app nativa 3.1: al abrir, quedan en el ícono solo los avisos de pagos pendientes (uno por pago)", async () => {
+  const now = new Date();
+  const ym = ymd(now).slice(0, 7);
+  const paidDue = ym + "-15";
+  const openDue = ym + "-28";
+  const b = bridge();
+  b.perm = "granted";
+  b.delivered = [{ id: 101 }, { id: 102 }, { id: 103 }, { id: 104 }, { id: 105 }, { id: 106 }];
+  const map = {
+    101: { p: "deuda|d1|" + paidDue, t: 1 }, // ya pagado → sale
+    102: { p: "deuda|d2|" + openDue, t: 1 }, // mismo pago que 103, más viejo → sale
+    103: { p: "deuda|d2|" + openDue, t: 2 }, // pendiente → se queda
+    104: { p: "corte|d2|" + openDue, t: 1 }, // fecha de corte: informativo → sale
+    106: { p: "deuda|borrada|" + openDue, t: 1 }, // deuda borrada → sale
+  }; // 105 no está en el mapa → sale
+  const h = nativeApp(b, {
+    storage: {
+      "deudas-lang-v1": "es",
+      "mpdd-native-permiso-pedido-v1": "1",
+      "mpdd-native-avisos-v1": JSON.stringify(map),
+      "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno", { due: "15", history: [{ amount: 10, date: paidDue, dueDate: paidDue }] }), debt("d2", "Préstamo", { due: "28" })]),
+    },
+  });
+  await waitFor(() => b.delivered.length === 1, { label: "limpieza de avisos entregados", timeout: 6000 });
+  assert.deepEqual(b.delivered.map((n) => n.id), [103]);
+  assert.deepEqual([...b.removed].sort(), [101, 102, 104, 105, 106]);
+  const left = JSON.parse(h.win.localStorage.getItem("mpdd-native-avisos-v1"));
+  assert.equal(left[103].p, "deuda|d2|" + openDue);
+  assert.equal(left[101], undefined, "se olvidan los avisos que ya no están");
+});
+
+test("app nativa 3.1: no se programan avisos de una cuota que ya se pagó", async () => {
+  let target;
+  for (let k = 10; k < 20; k++) {
+    const d = new Date(Date.now() + k * 864e5);
+    if (d.getDate() <= 28) {
+      target = d;
+      break;
+    }
+  }
+  const due = ymd(target);
+  const b = bridge();
+  b.perm = "granted";
+  nativeApp(b, {
+    storage: {
+      "deudas-lang-v1": "es",
+      "mpdd-foreground-notices-enabled-v1": "true",
+      "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno", { due: String(target.getDate()), history: [{ amount: 10, date: ymd(new Date()), dueDate: due }] })]),
+    },
+  });
+  await waitFor(() => b.notifs.length > 0, { label: "avisos de la cuota siguiente", timeout: 8000 });
+  const end = new Date(target.getFullYear(), target.getMonth(), target.getDate(), 23, 59);
+  assert.equal(b.notifs.filter((n) => n.schedule.at <= end).length, 0, "la cuota pagada no genera avisos");
 });
