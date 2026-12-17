@@ -101,7 +101,7 @@ test("en la web (sin Capacitor) native.js no hace nada", () => {
 
 /* ---------- dentro de la app (puente simulado) ---------- */
 function bridge() {
-  const b = { listeners: {}, exited: 0, opened: [], notifs: [], channels: [], cancelled: 0, perm: "prompt", permRequests: 0, swRegister: 0, swUnregister: 0, bars: [] };
+  const b = { listeners: {}, exited: 0, opened: [], notifs: [], channels: [], cancelled: 0, perm: "prompt", permRequests: 0, cleared: 0, swRegister: 0, swUnregister: 0, bars: [] };
   b.install = (win) => {
     win.Capacitor = {
       isNativePlatform: () => true,
@@ -121,6 +121,7 @@ function bridge() {
           getPending: async () => ({ notifications: b.notifs.map((n) => ({ id: n.id })) }),
           cancel: async () => ((b.cancelled += b.notifs.length), (b.notifs = [])),
           schedule: async ({ notifications }) => b.notifs.push(...notifications),
+          removeAllDeliveredNotifications: async () => b.cleared++,
         },
       },
     };
@@ -248,7 +249,7 @@ test("app nativa: avisos de pago — el permiso se pide al tocar el botón y se 
   const b = bridge();
   const h = nativeApp(b, { storage: { "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno", { due: "15" }), debt("d2", "Préstamo", { due: "28" })]) } });
   await waitFor(() => h.doc.getElementById("native-reminders"), { label: "bloque de avisos" });
-  assert.equal(b.permRequests, 0, "no se pide permiso al abrir la app");
+  assert.equal(b.permRequests, 0, "no se pide permiso apenas abre la app");
   const box = h.doc.getElementById("native-reminders");
   assert.equal(h.doc.getElementById("notificaciones-title").textContent, "Avisos de pago en este teléfono");
   box.querySelector("button").click(); // «Activar avisos»
@@ -280,4 +281,39 @@ test("app nativa: si el permiso de notificaciones se niega, no se programa nada 
   await waitFor(() => /permiso de notificaciones/.test(h.doc.querySelector("#native-reminders .status").textContent), { label: "mensaje" });
   assert.equal(b.notifs.length, 0);
   assert.notEqual(h.win.localStorage.getItem("mpdd-foreground-notices-enabled-v1"), "true");
+});
+
+/* ---------- avisos con la app cerrada: permiso automático una vez y número en el ícono ---------- */
+test("app nativa: con deudas, la primera vez se pide el permiso solo y los avisos quedan activados con número en el ícono", async () => {
+  const b = bridge();
+  const h = nativeApp(b, { storage: { "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno", { due: "15" }), debt("d2", "Préstamo", { due: "28" })]) } });
+  await waitFor(() => b.notifs.length > 0, { label: "avisos programados sin tocar nada", timeout: 8000 });
+  assert.equal(b.permRequests, 1);
+  assert.equal(h.win.localStorage.getItem("mpdd-foreground-notices-enabled-v1"), "true");
+  assert.equal(h.win.localStorage.getItem("mpdd-native-permiso-pedido-v1"), "1");
+  for (const n of b.notifs) assert.equal(n.badge, 1, "cada aviso suma 1 al ícono");
+  assert.ok(b.cleared >= 1, "al abrir se limpian los avisos ya entregados (el número del ícono vuelve a 0)");
+  const before = b.cleared;
+  b.listeners.resume();
+  await waitFor(() => b.cleared > before, { label: "limpieza al volver a la app" });
+});
+
+test("app nativa: el permiso automático no se repite, no se pide sin deudas y respeta a quien desactivó los avisos", async () => {
+  // sin deudas ni gastos: no se pide
+  let b = bridge();
+  nativeApp(b, { storage: { "deudas-lang-v1": "es" } });
+  await settle(3200);
+  assert.equal(b.permRequests, 0, "sin datos no se pide permiso");
+  // ya se pidió antes (y lo negó): no se vuelve a pedir
+  b = bridge();
+  b.grant = false;
+  nativeApp(b, { storage: { "deudas-lang-v1": "es", "mpdd-native-permiso-pedido-v1": "1", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno")]) } });
+  await settle(3200);
+  assert.equal(b.permRequests, 0, "solo se pide una vez");
+  // desactivó los avisos a propósito: no se pide
+  b = bridge();
+  nativeApp(b, { storage: { "deudas-lang-v1": "es", "mpdd-foreground-notices-enabled-v1": "false", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno")]) } });
+  await settle(3200);
+  assert.equal(b.permRequests, 0, "se respeta la decisión de desactivar");
+  assert.equal(b.notifs.length, 0);
 });
