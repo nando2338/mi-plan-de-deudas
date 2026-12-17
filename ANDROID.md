@@ -86,7 +86,7 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 - **Avisos con la app cerrada**: se programan en el teléfono hasta 60 avisos de los próximos 45 días y se reprograman al abrir la app, al cambiar deudas/pagos/gastos o los ajustes. Si no abres la app en más de ~45 días, se acaban.
 - **Sin service worker** dentro de la app (Capacitor ya sirve los archivos locales). Las actualizaciones llegan al publicar una versión nueva de la app.
 - `android:allowBackup="false"`: los datos y la sesión no se copian a copias de seguridad de Google.
-- `versionCode` = número de ejecución del workflow; `versionName` = 3.0.0.
+- `versionCode` = número de ejecución del workflow; `versionName` = 3.1.0.
 - En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. No hay Google Play Billing.
 
 ## Anuncios (AdMob, desde la 3.1)
@@ -106,3 +106,7 @@ Solo en la app de Android (`dist/admob.js`):
 - Cuando la app esté en Google Play: AdMob → Aplicaciones → SolviPath → **Configuración de la app → Agregar tienda** y vincula `com.solvipath.app`.
 - Play Console: **Anuncios → Sí** y, en **Seguridad de los datos**, declara *ID de dispositivo o de publicidad* (recopilado y compartido, para publicidad) y *Diagnóstico* (recopilado, compartido).
 
+
+## Número en el ícono (desde la 3.1)
+
+Los avisos de pago llegan con la app cerrada y cada uno suma 1 al número del ícono (en los teléfonos cuyo lanzador muestra números; otros muestran un punto). Al abrir la app, al volver a ella y al registrar un pago, `dist/native.js` quita los avisos de pagos ya registrados, de fechas de corte y los repetidos del mismo pago. Así el número del ícono es la cantidad de pagos pendientes avisados, y baja cuando el pago se registra. No se programan avisos de cuotas ya pagadas.

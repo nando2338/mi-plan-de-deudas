@@ -52,6 +52,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 3.1: AdMob usa el ID de publicidad (declarado en Play Console: Anuncios = Sí, ID de publicidad = Sí). -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <!-- Los avisos usan alarmas no exactas: no se pide el permiso de alarmas exactas (Google Play lo restringe). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
 </manifest>

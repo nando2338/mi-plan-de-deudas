@@ -22,6 +22,7 @@ test("3.1: versión, caché, plugin de AdMob y configuración de Android", () =>
   assert.match(pkg.dependencies["@capacitor-community/admob"], /^\^8\./);
   assert.match(read("android/app/build.gradle"), /versionName "3\.1\.0"/);
   assert.match(read("android/app/src/main/AndroidManifest.xml"), /com\.google\.android\.gms\.ads\.APPLICATION_ID" android:value="@string\/admob_app_id"/);
+  assert.match(read("android/app/src/main/AndroidManifest.xml"), /<uses-permission android:name="com\.google\.android\.gms\.permission\.AD_ID" \/>/);
   assert.match(read("android/app/src/main/res/values/strings.xml"), /<string name="admob_app_id">ca-app-pub-5613295828939818~8018903770<\/string>/);
   assert.equal(read("dist/app-ads.txt").trim(), "google.com, pub-5613295828939818, DIRECT, f08c47fec0942fa0");
   assert.match(read("android/capacitor.settings.gradle"), /capacitor-community-admob/);
