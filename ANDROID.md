@@ -1,10 +1,10 @@
-# SolviPath para Android (versión 3.1)
+# SolviPath para Android (versión 3.2)
 
 La app de Android es la **misma web** de la carpeta `dist/` empaquetada con [Capacitor](https://capacitorjs.com). Netlify sigue publicando solo `dist/` (no cambió `netlify.toml`). Los archivos de Android están en `android/`.
 
 - appId: `com.solvipath.app` (no se puede cambiar después de publicar)
 - Capacitor 8.6, `minSdk 24`, `compileSdk 36`, **`targetSdk 36`** (el nivel que Google Play exige a apps nuevas desde el 31 de agosto de 2026).
-- Plugins: `@capacitor/app` (botón atrás y enlaces), `@capacitor/browser` (enlaces externos), `@capacitor/local-notifications` (avisos de pago), `@capacitor-community/admob` (anuncios, desde la 3.1).
+- Plugins: `@capacitor/app` (botón atrás y enlaces), `@capacitor/browser` (enlaces externos), `@capacitor/local-notifications` (avisos de pago), `@capacitor-community/admob` (anuncios, desde la 3.1), `@capgo/native-purchases` (Premium mensual con Google Play Billing, desde la 3.2).
 - Todo el código propio de la app nativa está en `dist/native.js` y `dist/native.css`; en la web no hacen nada.
 
 ## Cómo se compila
@@ -86,8 +86,8 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 - **Avisos con la app cerrada**: se programan en el teléfono hasta 60 avisos de los próximos 45 días y se reprograman al abrir la app, al cambiar deudas/pagos/gastos o los ajustes. Si no abres la app en más de ~45 días, se acaban.
 - **Sin service worker** dentro de la app (Capacitor ya sirve los archivos locales). Las actualizaciones llegan al publicar una versión nueva de la app.
 - `android:allowBackup="false"`: los datos y la sesión no se copian a copias de seguridad de Google.
-- `versionCode` = número de ejecución del workflow; `versionName` = 3.1.0.
-- En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. No hay Google Play Billing.
+- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.0.
+- En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. Premium se compra solo dentro de la app de Android, con Google Play Billing (desde la 3.2).
 
 ## Anuncios (AdMob, desde la 3.1)
 
@@ -110,3 +110,53 @@ Solo en la app de Android (`dist/admob.js`):
 ## Número en el ícono (desde la 3.1)
 
 Los avisos de pago llegan con la app cerrada y cada uno suma 1 al número del ícono (en los teléfonos cuyo lanzador muestra números; otros muestran un punto). Al abrir la app, al volver a ella y al registrar un pago, `dist/native.js` quita los avisos de pagos ya registrados, de fechas de corte y los repetidos del mismo pago. Así el número del ícono es la cantidad de pagos pendientes avisados, y baja cuando el pago se registra. No se programan avisos de cuotas ya pagadas.
+
+
+## Premium mensual (Google Play Billing, desde la 3.2)
+
+Premium quita los anuncios. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
+
+Cómo funciona:
+
+1. En **Más → Membresía** la app muestra «Quitar anuncios · (precio) al mes». El precio lo pone Google Play según lo que configures en Play Console; no está en el código.
+2. Al comprar, la app envía a Google un identificador de la cuenta (SHA-256 del id del usuario, nunca el correo) y **no** reconoce la compra en el teléfono.
+3. La app manda el token de compra a la Edge Function `verificar-compra`. La función pregunta a Google el estado real, revisa que sea `solvipath_premium` y de esa misma cuenta, guarda el token en `compras_google`, escribe `membresias` (plan `premium_google`, `vence_en` = fin del mes pagado) y reconoce la compra. Si algo falla y nadie la reconoce en 3 días, **Google la reembolsa sola**.
+4. Al abrir la app con sesión (si a Premium le quedan 2 días o menos) y con **Restaurar compra**, se vuelven a enviar las suscripciones activas: así cada renovación mensual extiende la fecha.
+5. Con Premium aparece **Administrar suscripción**, que abre Google Play (cancelar o cambiar el medio de pago). Si alguien cancela, sigue con Premium hasta el final del mes pagado.
+6. En la web no se vende nada: la sección dice que Premium se compra en la app. Si la persona ya es Premium e inicia sesión en la web, la web lo reconoce (la web no tiene anuncios de todos modos).
+
+Límite conocido: un reembolso o una cancelación hecha por Google no quita Premium al instante; se termina en la fecha `vence_en` (máximo un mes). Para quitarlo al instante habría que agregar las notificaciones en tiempo real de Google Play (RTDN) más adelante.
+
+### Pasos a tu cargo (en este orden)
+
+**1. Perfil de pagos.** Play Console → **Configuración → Perfil de pagos**: crea o vincula tu perfil de comerciante (cuenta bancaria e impuestos). Sin esto no puedes vender.
+
+**2. Sube la 3.2 a Pruebas internas.** GitHub → Actions → Android → Run workflow → descarga `solvipath-release-aab` y súbelo en Play Console → **Pruebas → Pruebas internas**. Google solo deja crear suscripciones cuando ya subiste una versión que incluye la biblioteca de facturación (la 3.2 la incluye).
+
+**3. Crea la suscripción.** Play Console → tu app → **Monetizar → Productos → Suscripciones → Crear suscripción**:
+
+| Campo | Valor |
+|---|---|
+| ID del producto | `solvipath_premium` (exacto; no se puede cambiar) |
+| Nombre | SolviPath Premium |
+| Plan base → ID | `mensual` (exacto) |
+| Tipo | Renovación automática, período de facturación **1 mes** |
+| Precio | el que decidas (Google lo convierte a cada país) |
+
+Activa el plan base y la suscripción. Si quieres un mes gratis de prueba, agrégalo como **oferta** del plan `mensual`; la app no necesita cambios.
+
+**4. Cuenta de servicio para verificar compras.**
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → elige o crea un proyecto → **APIs y servicios → Biblioteca** → habilita **Google Play Android Developer API**.
+2. **IAM y administración → Cuentas de servicio → Crear cuenta de servicio** (nombre: `solvipath-compras`, sin roles de Cloud). Entra a la cuenta → **Claves → Agregar clave → JSON**. Se descarga un archivo `.json`. **Es secreto: no lo subas al repositorio ni lo compartas.**
+3. Play Console → **Usuarios y permisos → Invitar a usuarios** → pega el correo de la cuenta de servicio (termina en `iam.gserviceaccount.com`) → en **Permisos de la app** agrega SolviPath con **Ver información financiera** y **Administrar pedidos y suscripciones** → Invitar. Puede tardar hasta 24 horas en funcionar.
+
+**5. Supabase.**
+
+1. SQL Editor → ejecuta `supabase/migrations/20261220000000_v3_2_compras_google.sql`.
+2. **Edge Functions → Secrets** → agrega `GOOGLE_PLAY_SERVICE_ACCOUNT` con **todo el contenido** del archivo `.json`.
+3. Despliega la función: `supabase functions deploy verificar-compra` (o desde el panel: Edge Functions → Deploy a new function → nombre `verificar-compra`, pega `index.ts` y `estado.mjs`, y **desactiva** «Verify JWT»).
+
+**6. Prueba sin pagar.** Play Console → **Configuración → Pruebas de licencia** → agrega tu Gmail. Instala la app desde el enlace de Pruebas internas (no el APK de depuración), inicia sesión, toca **Quitar anuncios**: Google muestra «Tarjeta de prueba, siempre se aprueba». En pruebas las renovaciones ocurren cada 5 minutos. Revisa que en Supabase aparezca la fila en `compras_google` y que `membresias` diga `premium_google`.
+
+**7. Publica.** En **Seguridad de los datos** agrega *Información financiera → Historial de compras* (recopilado, para funcionalidad de la app). Cuando todo funcione, pasa la versión de Pruebas internas a Producción.

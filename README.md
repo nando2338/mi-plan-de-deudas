@@ -224,3 +224,11 @@ Esta copia parte de la versión publicada 12 del sitio, con el selector de moned
 - Áreas seguras, botón «atrás», enlaces externos al navegador, enlaces de correo (`com.solvipath.app://auth/callback`) y avisos de pago con notificaciones locales (canal «Recordatorios de pago»).
 - Workflow `.github/workflows/android.yml`: APK de depuración y AAB firmado desde GitHub Secrets.
 - Guía completa, llave de firma y pasos manuales: **[ANDROID.md](ANDROID.md)**.
+
+
+## Versión 3.2 — Premium mensual (Google Play Billing)
+
+- `dist/premium.js`: en la app de Android, Más → Membresía vende la suscripción `solvipath_premium` (plan base `mensual`) con el plugin `@capgo/native-purchases`, ofrece Restaurar compra y Administrar suscripción. En la web solo informa que Premium se compra en la app.
+- `supabase/functions/verificar-compra`: valida cada compra con Google Play, la liga a una sola cuenta, escribe `membresias` y la reconoce. Tabla nueva `compras_google` (migración `20261220000000_v3_2_compras_google.sql`), sin permisos para el navegador.
+- Pasos en Play Console, Google Cloud y Supabase: ver [ANDROID.md](ANDROID.md#premium-mensual-google-play-billing-desde-la-32).
+- Pruebas: `tests/v32.test.js`.

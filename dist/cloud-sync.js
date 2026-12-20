@@ -1184,6 +1184,24 @@
       return { ok: false, error: "network" };
     }
   };
+  // 3.2: Premium mensual. Envía el token de compra de Google Play a la Edge Function "verificar-compra",
+  // que lo valida con Google, lo reconoce (acknowledge) y escribe la fila de membresias con la clave de servicio.
+  // El navegador nunca escribe su membresía.
+  api.verifyPurchase = async (purchaseToken, productId) => {
+    if (!status.userId) return { ok: false, error: "notSignedIn" };
+    if (navigator.onLine === false) return { ok: false, error: "network" };
+    if (typeof purchaseToken !== "string" || !purchaseToken || purchaseToken.length > 4096) return { ok: false, error: "badData" };
+    if (typeof productId !== "string" || !/^[a-z0-9._]{1,100}$/.test(productId)) return { ok: false, error: "badData" };
+    try {
+      const c = await getClient();
+      const r = await c.functions.invoke("verificar-compra", { method: "POST", body: { purchaseToken, productId } });
+      if (r.error) return { ok: false, error: "server" };
+      const d = r.data || {};
+      return { ok: true, premium: d.premium === true, venceEn: typeof d.vence_en === "string" ? d.vence_en : null, reason: typeof d.reason === "string" ? d.reason : null };
+    } catch (_) {
+      return { ok: false, error: "network" };
+    }
+  };
   api.pushSaveSettings = async (s) => {
     if (!status.userId) return { ok: false, error: "notSignedIn" };
     if (navigator.onLine === false) return { ok: false, error: "network" };

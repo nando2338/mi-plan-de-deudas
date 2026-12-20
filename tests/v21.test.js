@@ -166,10 +166,11 @@ test("Premium desde la cuenta: lee su fila, apaga los anuncios y la quita al cer
   assert.ok(slots(h).length > 0, "sin Premium vuelven los espacios (modo prueba)");
 });
 
-test("Más → Membresía: «Plan gratuito», botón «Quitar anuncios» deshabilitado y «Próximamente» (ES y EN)", async () => {
+// 3.2: en la web ya no hay botón deshabilitado «Próximamente»: Premium se compra en la app de Android (ver v32.test.js).
+test("Más → Membresía: «Plan gratuito» y, en la web, aviso de que Premium se compra en la app de Android (ES y EN)", async () => {
   for (const [storage, t] of [
-    [ES, { h: "Membresía", plan: "Plan gratuito", btn: "Quitar anuncios", soon: "Próximamente", note: "Con Premium podrás usar SolviPath sin anuncios." }],
-    [EN, { h: "Membership", plan: "Free plan", btn: "Remove ads", soon: "Coming soon", note: "With Premium you can use SolviPath without ads." }],
+    [ES, { h: "Membresía", plan: "Plan gratuito", web: "Premium se compra dentro de la app de Android (Google Play). Si ya lo tienes, inicia sesión con la misma cuenta.", note: "Con Premium podrás usar SolviPath sin anuncios." }],
+    [EN, { h: "Membership", plan: "Free plan", web: "Premium is purchased inside the Android app (Google Play). If you already have it, sign in with the same account.", note: "With Premium you can use SolviPath without ads." }],
   ]) {
     const h = await app({ storage, debts: null });
     const box = h.doc.getElementById("membership-section");
@@ -177,10 +178,8 @@ test("Más → Membresía: «Plan gratuito», botón «Quitar anuncios» deshabi
     assert.ok(h.doc.querySelector("#view-more .more-settings").contains(box), "dentro de Más");
     assert.equal(box.querySelector("h3").textContent, t.h);
     assert.equal(h.doc.getElementById("membership-plan").textContent, t.plan);
-    const btn = h.doc.getElementById("membership-remove-ads");
-    assert.equal(btn.textContent, t.btn);
-    assert.equal(btn.disabled, true);
-    assert.equal(box.querySelector(".membership-soon").textContent, t.soon);
+    assert.equal(h.doc.getElementById("membership-remove-ads"), null, "sin botón deshabilitado");
+    assert.equal(box.querySelector(".premium-info").textContent, t.web);
     assert.equal(box.querySelector(".label").textContent, t.note);
   }
   const prem = await app({ storage: Object.assign({}, EN, { "mpdd-membership-v1": JSON.stringify({ uid: "u", row: { plan: "premium", activa: true, vence_en: "2031-03-05T12:00:00Z" } }) }), debts: null });
