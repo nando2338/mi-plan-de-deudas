@@ -7,6 +7,9 @@
    - Al abrir la app con sesión (y en «Restaurar compra») se vuelven a enviar las suscripciones activas del
      teléfono, así las renovaciones mensuales extienden la fecha de Premium.
    - Con Premium: «Administrar suscripción» abre la página de suscripciones de Google Play (cancelar, cambiar pago).
+   - Premium incluye: sin anuncios y usar el método bola de nieve en «Tu plan de pagos». La comparación de métodos
+     y la vista previa siguen siendo gratis; un plan que ya estaba guardado con bola de nieve se respeta.
+     plan-ui.js y metodos.js preguntan MPDDPremium.snowballLocked() y muestran MPDDPremium.offer().
    Producto en Play Console: suscripción «solvipath_premium» con el plan base «mensual» (ver ANDROID.md). */
 (function () {
   "use strict";
@@ -290,7 +293,40 @@
     }
   }
 
-  window.MPDDPremium = Object.freeze({ PRODUCT_ID, BASE_PLAN, accountToken, syncPurchases: () => syncPurchases(true) });
+  /* ---------- bola de nieve solo con Premium ---------- */
+  const SNOW = {
+    es: { locked: "Usar el método bola de nieve en tu plan es parte de Premium, junto con quitar los anuncios.", see: "Ver Premium" },
+    en: { locked: "Using the snowball method in your plan is part of Premium, along with removing ads.", see: "See Premium" },
+  };
+  function snowballLocked(savedMethod) {
+    if (isPremium()) return false;
+    return savedMethod !== "snowball"; // un plan que ya estaba guardado con bola de nieve se respeta
+  }
+  function showMembership() {
+    if (window.MPDDNavigate) window.MPDDNavigate("more");
+    const sec = doc.getElementById("membership-section");
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  /* Mensaje con botón «Ver Premium»; before() se llama antes de ir a Membresía (por ejemplo, cerrar el asistente). */
+  function offer(before) {
+    const wrap = doc.createElement("span");
+    wrap.className = "premium-offer";
+    wrap.dataset.localizedOutput = "true";
+    const txt = doc.createElement("span");
+    txt.textContent = SNOW[lang()].locked + " ";
+    const b = doc.createElement("button");
+    b.type = "button";
+    b.className = "save premium-see";
+    b.textContent = SNOW[lang()].see;
+    b.addEventListener("click", () => {
+      if (typeof before === "function") before();
+      showMembership();
+    });
+    wrap.append(txt, b);
+    return wrap;
+  }
+
+  window.MPDDPremium = Object.freeze({ PRODUCT_ID, BASE_PLAN, accountToken, syncPurchases: () => syncPurchases(true), snowballLocked, offer, showMembership });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start);
   else start();
 })();

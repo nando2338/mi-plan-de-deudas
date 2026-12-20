@@ -114,7 +114,7 @@ Los avisos de pago llegan con la app cerrada y cada uno suma 1 al número del í
 
 ## Premium mensual (Google Play Billing, desde la 3.2)
 
-Premium quita los anuncios. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
+Premium incluye dos cosas: **sin anuncios** y **usar el método bola de nieve en «Tu plan de pagos»**. Comparar los métodos y ver la vista previa con bola de nieve sigue siendo gratis; lo que pide Premium es guardar el plan con ese método. Quien ya tenía un plan guardado con bola de nieve antes de la 3.2 lo conserva. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
 
 Cómo funciona:
 
@@ -141,9 +141,9 @@ Límite conocido: un reembolso o una cancelación hecha por Google no quita Prem
 | Nombre | SolviPath Premium |
 | Plan base → ID | `mensual` (exacto) |
 | Tipo | Renovación automática, período de facturación **1 mes** |
-| Precio | el que decidas (Google lo convierte a cada país) |
+| Precio | **US$ 2,99** al mes (decidido el 20/12/2026). Usa «Convertir precios» para que Google lo ajuste en cada país |
 
-Activa el plan base y la suscripción. Si quieres un mes gratis de prueba, agrégalo como **oferta** del plan `mensual`; la app no necesita cambios.
+Activa el plan base y la suscripción. Sugerido: **7 días gratis** como oferta del plan `mensual` (Agregar oferta → elegibilidad «Nuevos clientes» → fase «Prueba gratuita», 7 días). La app no necesita cambios: Google muestra la prueba en la pantalla de compra.
 
 **4. Cuenta de servicio para verificar compras.**
 

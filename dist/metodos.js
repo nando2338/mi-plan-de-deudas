@@ -492,6 +492,12 @@
       }
       const b = btn(method === "snowball" ? T.useSnow : T.useAva, (recommended || !state.motive ? "save" : "ghost") + " met-use", () => useMethod(method, b));
       b.dataset.method = method;
+      // 3.2: marca «Premium» cuando usar bola de nieve en el plan requiere Premium.
+      if (method === "snowball" && !(window.MPDDMembership && window.MPDDMembership.isPremium())) {
+        const tag = el("span", "premium-tag", "Premium");
+        tag.dataset.localizedOutput = "true";
+        b.append(" ", tag);
+      }
       parts.final.append(b);
     }
     parts.status.textContent = state.status || "";
@@ -621,6 +627,14 @@
       if (current && current.parts) current.parts.status.textContent = T.saving;
     }
     const r = await window.MPDDPlan.setMethod(method);
+    if (r && r.error === "premium") {
+      // 3.2: bola de nieve en el plan es parte de Premium.
+      if (button.isConnected) button.disabled = false;
+      state.status = null;
+      refresh(true);
+      if (current && current.parts && window.MPDDPremium) current.parts.status.replaceChildren(window.MPDDPremium.offer());
+      return;
+    }
     state.status = r && r.ok ? T.saved : r && r.opened ? null : T.saveError;
     if (button.isConnected) button.disabled = false;
     refresh(true);
@@ -636,6 +650,7 @@
       render();
     } else dirty = true;
   }
+  window.addEventListener("mpdd-membership", () => refresh()); // 3.2: la marca «Premium» cambia con la membresía
   if (view && typeof MutationObserver === "function")
     new MutationObserver(() => {
       if (visible() && dirty) refresh();

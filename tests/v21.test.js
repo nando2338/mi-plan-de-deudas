@@ -169,8 +169,8 @@ test("Premium desde la cuenta: lee su fila, apaga los anuncios y la quita al cer
 // 3.2: en la web ya no hay botón deshabilitado «Próximamente»: Premium se compra en la app de Android (ver v32.test.js).
 test("Más → Membresía: «Plan gratuito» y, en la web, aviso de que Premium se compra en la app de Android (ES y EN)", async () => {
   for (const [storage, t] of [
-    [ES, { h: "Membresía", plan: "Plan gratuito", web: "Premium se compra dentro de la app de Android (Google Play). Si ya lo tienes, inicia sesión con la misma cuenta.", note: "Con Premium podrás usar SolviPath sin anuncios." }],
-    [EN, { h: "Membership", plan: "Free plan", web: "Premium is purchased inside the Android app (Google Play). If you already have it, sign in with the same account.", note: "With Premium you can use SolviPath without ads." }],
+    [ES, { h: "Membresía", plan: "Plan gratuito", web: "Premium se compra dentro de la app de Android (Google Play). Si ya lo tienes, inicia sesión con la misma cuenta.", note: "Con Premium usas SolviPath sin anuncios y puedes armar tu plan con el método bola de nieve." }],
+    [EN, { h: "Membership", plan: "Free plan", web: "Premium is purchased inside the Android app (Google Play). If you already have it, sign in with the same account.", note: "With Premium you use SolviPath without ads and can build your plan with the snowball method." }],
   ]) {
     const h = await app({ storage, debts: null });
     const box = h.doc.getElementById("membership-section");
@@ -203,10 +203,10 @@ test("políticas: sección 'Publicidad y membresía' en ES y EN, sin 'sin anunci
     const txt = sec.textContent;
     if (lang === "en") {
       for (const f of ["free to use, with optional paid features", "Google AdMob", "advertising identifiers", "where the law requires it", "optional paid membership that removes ads", "processed by Google Play", "does not store card data", "shown before you buy", "cancel the membership from Google Play"]) assert.ok(txt.includes(f), f);
-      assert.ok(txt.includes("Last updated: November 22, 2026."));
+      assert.ok(txt.includes(file.includes("terminos") ? "Last updated: December 20, 2026." : "Last updated: November 22, 2026."));
     } else {
       for (const f of ["gratuita, con funciones opcionales de pago", "Google AdMob", "identificadores de publicidad", "donde la ley lo exija", "membresía opcional de pago que quita los anuncios", "procesa Google Play", "no guarda datos de tarjetas", "se muestran antes de comprar", "cancelar la membresía desde Google Play"]) assert.ok(txt.includes(f), f);
-      assert.ok(txt.includes("Última actualización: 22 de noviembre de 2026."));
+      assert.ok(txt.includes(file.includes("terminos") ? "Última actualización: 20 de diciembre de 2026." : "Última actualización: 22 de noviembre de 2026."));
     }
     assert.doesNotMatch(txt, /sin anuncios|do not show ads|no mostramos anuncios|ad-free/i);
   }

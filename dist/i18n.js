@@ -69,6 +69,7 @@ const entries=[['Actualizado manualmente','Updated manually'],
 ,["Premium hasta","Premium until"]
 ,["Premium","Premium"]
 ,["Con Premium podrás usar SolviPath sin anuncios.","With Premium you can use SolviPath without ads."]
+,["Con Premium usas SolviPath sin anuncios y puedes armar tu plan con el método bola de nieve.","With Premium you use SolviPath without ads and can build your plan with the snowball method."]
 ,["Quitar anuncios","Remove ads"]
 ,["Próximamente","Coming soon"]
 ,["Espacio publicitario","Advertising space"]

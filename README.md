@@ -230,5 +230,6 @@ Esta copia parte de la versión publicada 12 del sitio, con el selector de moned
 
 - `dist/premium.js`: en la app de Android, Más → Membresía vende la suscripción `solvipath_premium` (plan base `mensual`) con el plugin `@capgo/native-purchases`, ofrece Restaurar compra y Administrar suscripción. En la web solo informa que Premium se compra en la app.
 - `supabase/functions/verificar-compra`: valida cada compra con Google Play, la liga a una sola cuenta, escribe `membresias` y la reconoce. Tabla nueva `compras_google` (migración `20261220000000_v3_2_compras_google.sql`), sin permisos para el navegador.
+- Premium = sin anuncios + usar el método bola de nieve en el plan (`plan-ui.js` y `metodos.js` lo piden al guardar; la comparación y la vista previa siguen gratis; un plan ya guardado con bola de nieve se respeta). Precio decidido: US$ 2,99 al mes, con 7 días de prueba sugeridos.
 - Pasos en Play Console, Google Cloud y Supabase: ver [ANDROID.md](ANDROID.md#premium-mensual-google-play-billing-desde-la-32).
 - Pruebas: `tests/v32.test.js`.
