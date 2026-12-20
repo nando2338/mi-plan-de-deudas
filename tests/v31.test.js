@@ -13,14 +13,14 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 
 /* ---------- proyecto ---------- */
 test("3.1: versión, caché, plugin de AdMob y configuración de Android", () => {
-  assert.match(read("dist/app-version.js"), /VERSION='3\.1'/);
-  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.1'/);
+  assert.match(read("dist/app-version.js"), /VERSION='3\.\d+'/); // 3.2 subió la versión
+  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.\d+'/);
   assert.match(read("dist/sw.js"), /'\/admob\.js'/);
   assert.match(read("dist/index.html"), /src="\/native\.js" defer><\/script><script src="\/admob\.js" defer>/);
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "3.1.0");
+  assert.match(pkg.version, /^3\.\d+\.0$/);
   assert.match(pkg.dependencies["@capacitor-community/admob"], /^\^8\./);
-  assert.match(read("android/app/build.gradle"), /versionName "3\.1\.0"/);
+  assert.match(read("android/app/build.gradle"), /versionName "3\.\d+\.0"/);
   assert.match(read("android/app/src/main/AndroidManifest.xml"), /com\.google\.android\.gms\.ads\.APPLICATION_ID" android:value="@string\/admob_app_id"/);
   assert.match(read("android/app/src/main/AndroidManifest.xml"), /<uses-permission android:name="com\.google\.android\.gms\.permission\.AD_ID" \/>/);
   assert.match(read("android/app/src/main/res/values/strings.xml"), /<string name="admob_app_id">ca-app-pub-5613295828939818~8018903770<\/string>/);

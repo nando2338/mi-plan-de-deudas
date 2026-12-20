@@ -30,9 +30,10 @@ function page(file, { lang = "es", fetchImpl } = {}) {
 const visible = (dom) => [...dom.window.document.querySelectorAll("main > section[lang]")].filter((s) => !s.hidden);
 
 test("privacidad y términos: textos finales en inglés y español, sin borradores ni marcadores", () => {
-  for (const [file, h2, en, es, key] of [
-    ["privacidad.html", 15, "Privacy Policy — SolviPath", "Política de privacidad — SolviPath", "Last updated: November 22, 2026."],
-    ["terminos.html", 13, "Terms of Use — SolviPath", "Términos de uso — SolviPath", "Last updated: November 22, 2026."],
+  // 3.2: los términos se actualizaron el 20 de diciembre de 2026 (Premium incluye bola de nieve).
+  for (const [file, h2, en, es, key, keyEs] of [
+    ["privacidad.html", 15, "Privacy Policy — SolviPath", "Política de privacidad — SolviPath", "Last updated: November 22, 2026.", "Última actualización: 22 de noviembre de 2026."],
+    ["terminos.html", 13, "Terms of Use — SolviPath", "Términos de uso — SolviPath", "Last updated: December 20, 2026.", "Última actualización: 20 de diciembre de 2026."],
   ]) {
     const html = read("dist/" + file);
     assert.doesNotMatch(html, /BORRADOR|DRAFT|<mark|\[NOMBRE|\[CORREO|\[REGI|\[CONFIRMAR|abogado/i, file);
@@ -44,7 +45,7 @@ test("privacidad y términos: textos finales en inglés y español, sin borrador
     assert.equal(en1.querySelectorAll("h2").length, h2, file + " EN");
     assert.equal(es1.querySelectorAll("h2").length, h2, file + " ES");
     assert.ok(en1.textContent.includes(key));
-    assert.ok(es1.textContent.includes("Última actualización: 22 de noviembre de 2026."));
+    assert.ok(es1.textContent.includes(keyEs));
     assert.ok(en1.textContent.includes("privacy@solvipath.com") && es1.textContent.includes("privacy@solvipath.com"));
     assert.ok(en1.textContent.includes("FixRight Home Renovations LLC") && es1.textContent.includes("FixRight Home Renovations LLC"));
   }

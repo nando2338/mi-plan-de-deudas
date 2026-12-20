@@ -411,6 +411,11 @@ function createFakeLib(server, win) {
           if (!server.functionDeployed) return { data: null, error: { message: "not found" } };
           const s = getSession();
           if (!s) return { data: null, error: { message: "unauthorized" } };
+          // 3.2: Premium mensual. La prueba decide la respuesta de "verificar-compra" con server.verifyPurchase.
+          if (name === "verificar-compra") {
+            if (typeof server.verifyPurchase !== "function") return { data: null, error: { message: "not found" } };
+            return server.verifyPurchase(o && o.body, s.user.id);
+          }
           for (const [email, u] of server.users) if (u.id === s.user.id) server.users.delete(email);
           return { data: { deleted: true }, error: null };
         },

@@ -81,3 +81,5 @@ header .top .account-header{order:2;flex:none;margin-left:0}
 header .top .private{order:3;flex:0 0 100%}
 }
 @media(max-width:400px){header .top .language-control select{width:72px;min-width:0;padding:0}header .top .brand i{width:40px;height:40px;margin-right:8px}header .brand-tagline{font-size:12px}}
+/* 3.2: Premium (bola de nieve) */
+.premium-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.02em;padding:1px 6px;border-radius:999px;background:#f3c969;color:#1f2a1d;vertical-align:middle}.premium-offer{display:inline}.premium-offer .premium-see{margin-left:6px}

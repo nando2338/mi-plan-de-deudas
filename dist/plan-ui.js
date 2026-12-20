@@ -629,6 +629,16 @@
     return wrap;
   }
 
+  /* 3.2: bola de nieve solo con Premium (ver premium.js). Un plan ya guardado con bola de nieve se respeta. */
+  function snowballLocked() {
+    // En la web Premium no se vende, así que ahí la bola de nieve sigue gratis.
+    const cap = window.Capacitor;
+    if (!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform())) return false;
+    const M = window.MPDDMembership;
+    if (M && M.isPremium()) return false;
+    return !(saved && saved.method === "snowball");
+  }
+
   /* ---------------- wizard ---------------- */
   function openWizard(fromSaved, fromDraft, opts) {
     if (wizard) {
@@ -1201,6 +1211,11 @@
         }));
         return;
       }
+      // 3.2: guardar el plan con bola de nieve es parte de Premium (la vista previa es gratis).
+      if (d.method === "snowball" && snowballLocked()) {
+        if (window.MPDDPremium) status.replaceChildren(window.MPDDPremium.offer(() => closeWizard()));
+        return;
+      }
       startBtn.disabled = true;
       status.textContent = T.saving;
       const ok = await savePlan(d, r, false);
@@ -1388,6 +1403,7 @@
        With no session or no saved plan, opens the assistant with that method preselected. */
     async setMethod(method) {
       if (method !== "avalanche" && method !== "snowball") return { ok: false, error: "method" };
+      if (method === "snowball" && snowballLocked()) return { ok: false, error: "premium" };
       if (!signedIn() || !saved) {
         openWizard(saved, null, { method });
         return { ok: false, opened: true };
