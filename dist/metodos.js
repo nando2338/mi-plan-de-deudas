@@ -493,7 +493,9 @@
       const b = btn(method === "snowball" ? T.useSnow : T.useAva, (recommended || !state.motive ? "save" : "ghost") + " met-use", () => useMethod(method, b));
       b.dataset.method = method;
       // 3.2: marca «Premium» cuando usar bola de nieve en el plan requiere Premium.
-      if (method === "snowball" && !(window.MPDDMembership && window.MPDDMembership.isPremium())) {
+      const cap = window.Capacitor;
+      const inApp = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()); // en la web la bola de nieve es gratis
+      if (method === "snowball" && inApp && !(window.MPDDMembership && window.MPDDMembership.isPremium())) {
         const tag = el("span", "premium-tag", "Premium");
         tag.dataset.localizedOutput = "true";
         b.append(" ", tag);

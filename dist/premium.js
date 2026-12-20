@@ -299,6 +299,7 @@
     en: { locked: "Using the snowball method in your plan is part of Premium, along with removing ads.", see: "See Premium" },
   };
   function snowballLocked(savedMethod) {
+    if (!isNative) return false; // en la web Premium no se vende: la bola de nieve sigue gratis
     if (isPremium()) return false;
     return savedMethod !== "snowball"; // un plan que ya estaba guardado con bola de nieve se respeta
   }

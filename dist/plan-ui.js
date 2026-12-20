@@ -631,6 +631,9 @@
 
   /* 3.2: bola de nieve solo con Premium (ver premium.js). Un plan ya guardado con bola de nieve se respeta. */
   function snowballLocked() {
+    // En la web Premium no se vende, así que ahí la bola de nieve sigue gratis.
+    const cap = window.Capacitor;
+    if (!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform())) return false;
     const M = window.MPDDMembership;
     if (M && M.isPremium()) return false;
     return !(saved && saved.method === "snowball");

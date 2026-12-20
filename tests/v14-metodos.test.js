@@ -27,6 +27,10 @@ function clickText(h, scope, label) {
   b.click();
   return b;
 }
+// 3.2: Premium (y su candado de bola de nieve) solo existe en la app de Android; en la web la bola de nieve es gratis.
+const APP = (win) => {
+  win.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: {} };
+};
 const cardOf = (h, method) => root(h).querySelector(`.met-card[data-method="${method}"]`);
 /* Signed-in device already linked to the account (no first-login question). */
 function signedStorage(uid, extra) {
@@ -140,7 +144,7 @@ test("Métodos: cuando los dos métodos dan igual, y casos sin deudas o sin fin"
 
 test("Métodos: la barra de pago extra actualiza las tarjetas al instante", async () => {
   const store = [debt("s", "Pequeña", { balance: 500, rate: 10, minPayment: 25 }), debt("b", "Cara", { balance: 3000, rate: 30, minPayment: 90 })];
-  const h = load({ storage: Object.assign({}, ES, { "nando-deudas-v1": JSON.stringify(store) }) });
+  const h = load({ beforeParse: APP, storage: Object.assign({}, ES, { "nando-deudas-v1": JSON.stringify(store) }) });
   await openMethods(h);
   assert.match(text(h), /Mueve la barra para ver qué pasa/);
   const before = cardOf(h, "avalanche").querySelector(".met-interest").textContent;
@@ -204,7 +208,7 @@ test("Métodos: 'Usar en mi plan' cambia el método del plan guardado; sin sesi�
   assert.match(text(h), /Listo: tu plan ahora usa este método\./);
   assert.match(h.doc.getElementById("plan-root").textContent, /Método bola de nieve/);
   // No session (so no Premium): avalanche still opens the assistant; snowball shows the Premium offer.
-  const n = load({ storage: Object.assign({}, ES, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
+  const n = load({ beforeParse: APP, storage: Object.assign({}, ES, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await openMethods(n);
   clickText(n, "#metodos-root", "Usar bola de nieve en mi plan Premium");
   await waitFor(() => root(n).querySelector(".premium-offer"), { label: "oferta Premium" });
@@ -223,7 +227,7 @@ test("3.2: en el asistente la vista previa de bola de nieve es gratis, pero guar
   const server = new FakeServer();
   const uid = server.addUser("a@ejemplo.test", "x12345678");
   server.plans.set(uid, planRow(uid));
-  const h = load({ config: "test", server, storage: signedStorage(uid, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
+  const h = load({ config: "test", server, beforeParse: APP, storage: signedStorage(uid, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await waitFor(() => h.win.MPDDPlan.current(), { label: "plan cargado" });
   h.win.MPDDPlan.open();
   for (let i = 0; i < 6 && !/Empezar mi plan/.test(h.doc.querySelector(".plan-wizard").textContent); i++) clickText(h, ".plan-wizard", "Siguiente");
@@ -239,7 +243,7 @@ test("3.2: en el asistente la vista previa de bola de nieve es gratis, pero guar
   const s2 = new FakeServer();
   const u2 = s2.addUser("a@ejemplo.test", "x12345678");
   s2.plans.set(u2, planRow(u2, { method: "snowball", extra: 100 }));
-  const g = load({ config: "test", server: s2, storage: signedStorage(u2, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
+  const g = load({ config: "test", server: s2, beforeParse: APP, storage: signedStorage(u2, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await waitFor(() => g.win.MPDDPlan.current(), { label: "plan cargado" });
   assert.equal(g.win.MPDDMembership.isPremium(), false);
   g.win.MPDDPlan.open();
@@ -249,6 +253,22 @@ test("3.2: en el asistente la vista previa de bola de nieve es gratis, pero guar
   await waitFor(() => s2.calls.some((c) => c[0] === "table" && c[1] === "debt_plans" && c[2] !== "select"), { label: "plan escrito" });
   assert.equal(s2.plans.get(u2).method, "snowball");
   assert.equal(g.doc.querySelector(".premium-offer"), null);
+});
+
+test("3.2: en la web la bola de nieve sigue gratis (Premium solo se vende en la app)", async () => {
+  const store = [debt("s", "Pequeña", { balance: 500, rate: 10, minPayment: 25, due: "20" }), debt("b", "Cara", { balance: 3000, rate: 30, minPayment: 90, due: "25" })];
+  const server = new FakeServer();
+  const uid = server.addUser("a@ejemplo.test", "x12345678");
+  server.plans.set(uid, planRow(uid));
+  const h = load({ config: "test", server, storage: signedStorage(uid, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
+  await waitFor(() => h.win.MPDDPlan.current(), { label: "plan cargado" });
+  assert.equal(h.win.MPDDMembership.isPremium(), false);
+  assert.equal(h.win.MPDDPremium.snowballLocked("avalanche"), false);
+  await openMethods(h);
+  assert.equal(root(h).querySelector(".premium-tag"), null, "sin marca Premium en la web");
+  clickText(h, "#metodos-root", "Usar bola de nieve en mi plan");
+  await waitFor(() => server.plans.get(uid).method === "snowball", { label: "método guardado sin Premium" });
+  assert.equal(root(h).querySelector(".premium-offer"), null);
 });
 
 /* ---------------- 1.3 pending items ---------------- */
