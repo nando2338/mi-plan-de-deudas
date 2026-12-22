@@ -41,7 +41,8 @@
   try {
     if (SystemBars) {
       SystemBars.setStyle({ style: "DARK", bar: "StatusBar" }).catch(() => {}); // encabezado oscuro: íconos claros
-      SystemBars.setStyle({ style: "LIGHT", bar: "NavigationBar" }).catch(() => {}); // barra inferior clara: íconos oscuros
+      // En iPhone solo existe la barra de estado y el plugin ignora "bar": esta llamada dejaría el reloj oscuro.
+      if (!isIOS) SystemBars.setStyle({ style: "LIGHT", bar: "NavigationBar" }).catch(() => {}); // barra inferior clara: íconos oscuros
     }
   } catch (_) {}
 

@@ -5,36 +5,57 @@
   const out = (k, v) => console.log("SMOKE " + k + " " + JSON.stringify(v));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
-    if (!localStorage.getItem("smoke-listo")) {
+    /* Dos vueltas: español y luego inglés, para tener las capturas de las dos fichas. */
+    const lang = localStorage.getItem("smoke-idioma");
+    const prepare = (l) => {
       const d = (id, name, initial, balance, rate, min, due) => ({ id, history: [], name, balance, initial, limit: null, rate, minPayment: min, currency: "USD", due: String(due), source: "Actualizado manualmente" });
-      localStorage.setItem("nando-deudas-v1", JSON.stringify([d("s1", "Tarjeta azul", 4200, 2350, 24.9, 95, 28), d("s2", "Préstamo del carro", 14500, 9800, 7.5, 320, 5), d("s3", "Tarjeta de la tienda", 900, 310, 29.9, 35, 12)]));
-      localStorage.setItem("deudas-lang-v1", "es");
-      localStorage.setItem("smoke-listo", "1");
+      const n = l === "es" ? ["Tarjeta azul", "Préstamo del carro", "Tarjeta de la tienda"] : ["Blue card", "Car loan", "Store card"];
+      localStorage.setItem("nando-deudas-v1", JSON.stringify([d("s1", n[0], 4200, 2350, 24.9, 95, 28), d("s2", n[1], 14500, 9800, 7.5, 320, 5), d("s3", n[2], 900, 310, 29.9, 35, 12)]));
+      localStorage.setItem("deudas-lang-v1", l);
+      localStorage.setItem("mpdd-native-permiso-pedido-v1", "1"); // sin el diálogo de notificaciones encima
+      localStorage.setItem("smoke-idioma", l);
       location.reload();
-      return;
-    }
+    };
+    if (!lang) return prepare("es");
     await wait(5000);
     const P = window.Capacitor.Plugins;
     const css = getComputedStyle(document.documentElement);
     out("entorno", { origen: location.origin, plataforma: window.Capacitor.getPlatform(), seguro: window.isSecureContext, subtle: !!(window.crypto && crypto.subtle), uuid: typeof crypto.randomUUID, sat: css.getPropertyValue("--sat"), ios: window.MPDDNative.isIOS, bloqueado: window.MPDDApp.isLocked(), deudas: window.MPDDApp.debts().length, nube: window.MPDDCloud && window.MPDDCloud.status().state });
+    /* simulador.sh escribe el nombre de la última captura tomada; así no se pasa de pantalla antes de tiempo. */
+    const shot = async (name) => {
+      console.log("SHOT " + name);
+      for (let i = 0; i < 240; i++) {
+        const r = await P.Filesystem.readFile({ path: "captura.txt", directory: "CACHE", encoding: "utf8" }).catch(() => null);
+        if (r && String(r.data).trim() === name) return;
+        await wait(500);
+      }
+      out("captura-" + name, "ERROR no se tomó");
+    };
     await P.SolviBadge.set({ count: 0 }).then(() => out("badge", "ok"), (e) => out("badge", "ERROR " + e.message));
     await P.Filesystem.writeFile({ path: "smoke.txt", data: "ñ", directory: "CACHE", encoding: "utf8" }).then((r) => out("archivo", r.uri.slice(0, 7)), (e) => out("archivo", "ERROR " + e.message));
     out("editar", window.MPDDApp.updateDebts([{ id: "s1", minPayment: 96 }]));
+    /* Las capturas de la ficha van sin anuncio; la última muestra la app con el anuncio de prueba. */
+    window.MPDDAds.setNative(false);
+    await P.AdMob.hideBanner().catch(() => {});
     for (const tab of ["home", "plan", "methods", "calendar", "chart", "more"]) {
       window.MPDDNavigate(tab);
       window.scrollTo(0, 0);
       await wait(2000);
       out("desborde-" + tab, document.documentElement.scrollWidth - window.innerWidth);
-      console.log("SHOT " + tab);
-      await wait(7000);
+      await shot(tab + "-" + lang);
     }
     const box = document.getElementById("premium-box");
     out("premium", box ? box.textContent.slice(0, 120) : null);
-    out("anuncio", { barra: document.body.classList.contains("has-ad-bar"), prueba: window.MPDDAdMob && window.MPDDAdMob.IS_TEST });
     if (box) box.scrollIntoView();
     await wait(1500);
-    console.log("SHOT premium");
-    await wait(6000);
+    await shot("premium-" + lang);
+    if (lang === "es") return prepare("en");
+    window.MPDDNavigate("home");
+    window.MPDDAds.setNative(true);
+    await P.AdMob.resumeBanner().catch(() => {});
+    await wait(4000);
+    out("anuncio", { barra: document.body.classList.contains("has-ad-bar"), prueba: window.MPDDAdMob && window.MPDDAdMob.IS_TEST });
+    await shot("anuncio");
   } catch (e) {
     out("ERROR", String((e && e.stack) || e));
   }

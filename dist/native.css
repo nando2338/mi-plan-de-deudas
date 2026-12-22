@@ -20,3 +20,9 @@ html.native-app #installApp,html.native-app #installHelp{display:none!important}
 /* iPhone: sin «Instala nuestra aplicación» y campos de 16 px para que iOS no acerque la pantalla al escribir. */
 html.native-ios .native-install{display:none!important}
 html.native-ios input,html.native-ios select,html.native-ios textarea{font-size:16px!important}
+/* iPhone: franja del color del encabezado bajo el reloj, para que el contenido no se lea detrás al bajar. */
+html.native-ios body::before{content:"";position:fixed;z-index:48;top:0;left:0;right:0;height:var(--sat);background:#0b1f1d}
+html.native-ios .bottom-nav{background:#fafcf9}
+html.native-ios .bottom-nav-inner{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+html.native-ios .native-reminders .row button{min-height:44px;padding:0 16px;border-radius:10px;font-size:14px;font-weight:700}
+html.native-ios .native-reminders .row button:not(.ghost){border:0;background:#146a55;color:#fff}

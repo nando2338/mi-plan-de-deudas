@@ -46,6 +46,7 @@ function bridge() {
         getDeliveredNotifications: async () => ({ notifications: b.delivered.slice() }),
         removeDeliveredNotifications: async ({ notifications }) => (b.delivered = b.delivered.filter((d) => !notifications.some((n) => n.id === d.id))),
       },
+      SystemBars: { setStyle: async (o) => void b.calls.push(["style", o]) },
       SolviBadge: { set: async ({ count }) => b.badges.push(count) },
       Filesystem: { writeFile: async (o) => (b.files.push(o), { uri: "file:///cache/" + o.path }), deleteFile: async () => {} },
       AdMob: Object.fromEntries(["initialize", "showBanner", "hideBanner", "resumeBanner", "removeBanner"].map((n) => [n, async (o) => void b.calls.push([n, o])]).concat([["requestConsentInfo", async () => ({ status: "NOT_REQUIRED", canRequestAds: true, privacyOptionsRequirementStatus: "NOT_REQUIRED", isConsentFormAvailable: false })]])),
@@ -77,6 +78,7 @@ test("iPhone: Premium con textos de la App Store, enlaces legales y nada que men
   await waitFor(() => h.doc.getElementById("premium-buy") && !h.doc.getElementById("premium-buy").disabled, { label: "precio", timeout: 4000 });
   assert.ok(h.doc.documentElement.classList.contains("native-ios"));
   assert.ok(h.doc.querySelector(".native-install #installApp"));
+  assert.deepEqual(b.calls.filter((c) => c[0] === "style").map((c) => c[1].style), ["DARK"], "el reloj queda claro sobre el encabezado oscuro");
   assert.match(h.doc.getElementById("premium-buy").textContent, /US\$ 2\.99 al mes/);
   assert.match(h.doc.getElementById("premium-box").textContent, /App Store/);
   assert.deepEqual([...h.doc.querySelectorAll(".premium-legal a")].map((a) => a.getAttribute("href")), ["/terminos.html", "/privacidad.html"]);
