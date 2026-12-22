@@ -35,17 +35,22 @@
     await P.Filesystem.writeFile({ path: "smoke.txt", data: "ñ", directory: "CACHE", encoding: "utf8" }).then((r) => out("archivo", r.uri.slice(0, 7)), (e) => out("archivo", "ERROR " + e.message));
     out("editar", window.MPDDApp.updateDebts([{ id: "s1", minPayment: 96 }]));
     /* Las capturas de la ficha van sin anuncio; la última muestra la app con el anuncio de prueba. */
-    window.MPDDAds.setNative(false);
-    await P.AdMob.hideBanner().catch(() => {});
+    const sinAnuncio = async () => {
+      window.MPDDAds.setNative(false);
+      await wait(800);
+      await P.AdMob.hideBanner().catch(() => {});
+    };
     for (const tab of ["home", "plan", "methods", "calendar", "chart", "more"]) {
       window.MPDDNavigate(tab);
       window.scrollTo(0, 0);
+      await sinAnuncio(); // en cada pantalla: el permiso de anuncios puede llegar tarde y volver a mostrarlo
       await wait(2000);
       out("desborde-" + tab, document.documentElement.scrollWidth - window.innerWidth);
       await shot(tab + "-" + lang);
     }
     const box = document.getElementById("premium-box");
     out("premium", box ? box.textContent.slice(0, 120) : null);
+    await sinAnuncio();
     if (box) box.scrollIntoView();
     await wait(1500);
     await shot("premium-" + lang);

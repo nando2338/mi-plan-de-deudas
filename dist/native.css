@@ -26,3 +26,5 @@ html.native-ios .bottom-nav{background:#fafcf9}
 html.native-ios .bottom-nav-inner{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 html.native-ios .native-reminders .row button{min-height:44px;padding:0 16px;border-radius:10px;font-size:14px;font-weight:700}
 html.native-ios .native-reminders .row button:not(.ghost){border:0;background:#146a55;color:#fff}
+html.native-ios .stats{grid-template-columns:1fr 1fr}
+html.native-ios .language-control{opacity:.85}
