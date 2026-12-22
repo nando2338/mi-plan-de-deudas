@@ -13,7 +13,7 @@ xcrun simctl install "$UDID" "$APP"
 xcrun simctl launch --console-pty "$UDID" "$ID" > "$LOG" 2>&1 &
 seen=" "
 CACHE="$(xcrun simctl get_app_container "$UDID" "$ID" data)/Library/Caches"
-for _ in $(seq 1 900); do
+for _ in $(seq 1 1800); do
   for tab in $(grep -oE 'SHOT [a-z-]+' "$LOG" | awk '{print $2}'); do
     case "$seen" in *" $tab "*) ;; *) seen="$seen$tab "; sleep 1; xcrun simctl io "$UDID" screenshot "$OUT/$tab.png"; mkdir -p "$CACHE"; printf %s "$tab" > "$CACHE/captura.txt" ;; esac
   done

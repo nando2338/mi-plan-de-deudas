@@ -24,7 +24,7 @@
     /* simulador.sh escribe el nombre de la última captura tomada; así no se pasa de pantalla antes de tiempo. */
     const shot = async (name) => {
       console.log("SHOT " + name);
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 1200; i++) { // hasta 10 min: la primera captura en la Mac de GitHub puede tardar más de 2
         const r = await P.Filesystem.readFile({ path: "captura.txt", directory: "CACHE", encoding: "utf8" }).catch(() => null);
         if (r && String(r.data).trim() === name) return;
         await wait(500);
