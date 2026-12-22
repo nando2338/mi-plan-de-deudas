@@ -48,8 +48,26 @@
       window.dispatchEvent(new CustomEvent("mpdd-membership"));
     } catch (_) {}
   }
+  /* iPhone: suscripción activa en la cuenta de Apple de este teléfono (StoreKit la valida en el propio teléfono).
+     Da Premium aunque no haya sesión: Apple no permite exigir una cuenta para comprar. premium.js la actualiza. */
+  const STORE_KEY = "mpdd-store-premium-v1";
+  let storeUntil = null;
+  try {
+    storeUntil = (ls && ls.getItem(STORE_KEY)) || null;
+  } catch (_) {}
+  const storeActive = () => !!storeUntil && esPremium({ activa: true, vence_en: storeUntil });
+  function setStore(until) {
+    const next = until || null;
+    if (next === storeUntil) return;
+    storeUntil = next;
+    try {
+      if (ls && next) ls.setItem(STORE_KEY, next);
+      else if (ls) ls.removeItem(STORE_KEY);
+    } catch (_) {}
+    changed();
+  }
   function isPremium() {
-    return !!current && esPremium(current.row);
+    return (!!current && esPremium(current.row)) || storeActive();
   }
 
   /* ---------- sección en Más ---------- */
@@ -58,7 +76,8 @@
     if (!planLine) return;
     planLine.textContent = "";
     if (isPremium()) {
-      const until = current.row.vence_en ? fecha(current.row.vence_en) : "";
+      const mine = !!current && esPremium(current.row);
+      const until = mine && !current.row.vence_en ? "" : fecha(mine ? current.row.vence_en : storeUntil);
       const a = document.createElement("span");
       a.textContent = until ? "Premium hasta" : "Premium";
       planLine.append(a);
@@ -141,7 +160,7 @@
   if (window.MPDDCloud && typeof window.MPDDCloud.onChange === "function") window.MPDDCloud.onChange(onStatus);
   window.addEventListener("online", refresh);
 
-  window.MPDDMembership = Object.freeze({ esPremium, isPremium, formatDate: fecha, refresh, KEY });
+  window.MPDDMembership = Object.freeze({ esPremium, isPremium, formatDate: fecha, refresh, setStore, KEY });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
   else build();
 })();

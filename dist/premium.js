@@ -12,6 +12,7 @@
      plan-ui.js y metodos.js preguntan MPDDPremium.snowballLocked() y muestran MPDDPremium.offer().
    - iPhone: el mismo producto se vende con la App Store (StoreKit). La compra lleva el id del usuario como
      appAccountToken y la Edge Function "verificar-compra-apple" pregunta el estado a Apple (ver IOS.md).
+     Apple no permite exigir una cuenta para comprar: sin sesión, Premium vale en los iPhone de esa cuenta de Apple.
    Producto en Play Console: suscripción «solvipath_premium» con el plan base «mensual» (ver ANDROID.md). */
 (function () {
   "use strict";
@@ -63,7 +64,6 @@
   const TXT_IOS = {
     es: {
       terms: "Suscripción mensual con la App Store. El pago se carga a tu cuenta de Apple y se renueva cada mes, salvo que la canceles al menos 24 horas antes de que termine el periodo.",
-      signIn: "Inicia sesión o crea una cuenta (arriba, en Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de teléfono.",
       verifying: "Verificando la compra con la App Store…",
       pending: "Tu pago está pendiente. Premium se activará cuando la App Store lo confirme.",
       notFound: "No encontramos una suscripción activa en esta cuenta de Apple.",
@@ -72,7 +72,6 @@
     },
     en: {
       terms: "Monthly subscription through the App Store. Payment is charged to your Apple Account and renews every month unless you cancel at least 24 hours before the period ends.",
-      signIn: "Sign in or create an account (above, in Account) to subscribe. That way your Premium is kept even if you change phones.",
       verifying: "Verifying the purchase with the App Store…",
       pending: "Your payment is pending. Premium will turn on when the App Store confirms it.",
       notFound: "We didn't find an active subscription on this Apple Account.",
@@ -161,7 +160,7 @@
     } else {
       const price = state.product.priceString ? " · " + t("perMonth")(state.product.priceString) : "";
       row.append(button("premium-buy", t("buy") + price, buy, state.busy));
-      if (userId()) row.append(button("premium-restore", t("restore"), () => syncPurchases(true), state.busy));
+      if (isIOS || userId()) row.append(button("premium-restore", t("restore"), () => syncPurchases(true), state.busy));
       info.textContent = t("terms");
       box.append(row, info);
       if (isIOS) {
@@ -223,7 +222,7 @@
   async function buy() {
     if (state.busy) return;
     const uid = userId();
-    if (!uid) {
+    if (!uid && !isIOS) {
       say("signIn");
       const acc = doc.getElementById("account-root");
       if (acc && acc.scrollIntoView) acc.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -237,7 +236,7 @@
         productIdentifier: PRODUCT_ID,
         planIdentifier: BASE_PLAN,
         productType: "subs",
-        appAccountToken: isIOS ? uid : await accountToken(uid), // StoreKit exige un UUID; el id del usuario ya lo es
+        appAccountToken: isIOS ? uid || undefined : await accountToken(uid), // StoreKit exige un UUID; el id del usuario ya lo es
         autoAcknowledgePurchases: isIOS, // Google: lo reconoce el servidor después de validar. Apple: la suscripción sigue disponible para verificarla
       });
     } catch (e) {
@@ -256,6 +255,13 @@
       say("pending");
       return;
     }
+    if (isIOS) {
+      setStore([tx]);
+      if (uid) verify(proof(tx)).catch(() => {}); // la liga a la cuenta; si falla, se reintenta al abrir la app
+      state.busy = false;
+      say("done");
+      return;
+    }
     say("verifying");
     const r = await verify(proof(tx));
     state.busy = false;
@@ -270,9 +276,42 @@
     return "notFound";
   }
 
+  /* iPhone: guarda hasta cuándo hay Premium según las suscripciones vigentes de esta cuenta de Apple. */
+  function setStore(purchases) {
+    const M = window.MPDDMembership;
+    if (!M || !M.setStore) return false;
+    let best = null;
+    for (const p of purchases) {
+      if (!p || p.productIdentifier !== PRODUCT_ID || p.revocationDate) continue;
+      // Apple solo entrega suscripciones vigentes; en el periodo de gracia la fecha ya pasó y se da un día más.
+      const t = Math.max(Date.parse(p.expirationDate || "") || 0, Date.now() + 24 * 3600 * 1000);
+      if (!best || t > best) best = t;
+    }
+    M.setStore(best ? new Date(best).toISOString() : null);
+    return !!best;
+  }
+  async function syncStore(manual) {
+    if (manual) {
+      state.busy = true;
+      say("verifying");
+      await NP.restorePurchases().catch(() => {});
+    }
+    let list = [];
+    try {
+      const r = await NP.getPurchases({ productType: "subs", onlyCurrentEntitlements: true });
+      list = ((r && r.purchases) || []).filter((p) => p && p.productIdentifier === PRODUCT_ID && proof(p));
+      setStore(list);
+    } catch (_) {}
+    if (userId() && list.length) await verify(proof(list[0])).catch(() => {});
+    if (manual) state.busy = false;
+    if (manual) say(isPremium() ? "restored" : "notFound");
+    else render();
+  }
+
   /* Envía al servidor las suscripciones activas de este teléfono (renovaciones y «Restaurar compra»). */
   let syncedFor = null;
   async function syncPurchases(manual) {
+    if (isIOS) return state.busy ? undefined : syncStore(manual);
     const uid = userId();
     if (!uid || state.busy) return;
     if (!manual && syncedFor === uid) return;
@@ -281,12 +320,10 @@
     if (manual) say("verifying");
     let best = null;
     try {
-      // «Restaurar compra» en iPhone: pide a la App Store las compras de esta cuenta de Apple.
-      if (isIOS && manual) await NP.restorePurchases().catch(() => {});
-      const r = await NP.getPurchases(isIOS ? { productType: "subs", onlyCurrentEntitlements: true } : { productType: "subs" });
-      const mine = ((r && r.purchases) || []).filter((p) => p && p.productIdentifier === PRODUCT_ID && proof(p) && (isIOS || !p.purchaseState || p.purchaseState === "1"));
+      const r = await NP.getPurchases({ productType: "subs" });
+      const mine = ((r && r.purchases) || []).filter((p) => p && p.productIdentifier === PRODUCT_ID && p.purchaseToken && (!p.purchaseState || p.purchaseState === "1"));
       for (const p of mine) {
-        const v = await verify(proof(p));
+        const v = await verify(p.purchaseToken);
         if (!best || (v.ok && v.premium) || (!best.ok && v.ok)) best = v;
         if (v.ok && v.premium) break;
       }
@@ -312,13 +349,11 @@
     if (!isNative || !NP) return;
     loadProduct();
     // iPhone: renovaciones y pagos que estaban pendientes de aprobación llegan mientras la app está abierta.
-    if (isIOS && NP.addListener) {
+    if (isIOS) {
       try {
-        NP.addListener("transactionUpdated", () => {
-          syncedFor = null;
-          syncPurchases(false);
-        });
+        if (NP.addListener) NP.addListener("transactionUpdated", () => syncPurchases(false));
       } catch (_) {}
+      syncPurchases(false); // al abrir la app
     }
     const c = cloud();
     if (c && typeof c.onChange === "function")
@@ -326,7 +361,12 @@
         if (!st || !st.userId) syncedFor = null;
         render();
         // Con sesión sincronizada: renovaciones o compras hechas antes de iniciar sesión.
-        if (st && st.userId && st.state === "synced" && !isPremiumSoonEnough()) syncPurchases(false);
+        if (!st || !st.userId || st.state !== "synced") return;
+        if (isIOS) {
+          if (syncedFor === st.userId) return;
+          syncedFor = st.userId;
+          syncPurchases(false);
+        } else if (!isPremiumSoonEnough()) syncPurchases(false);
       });
   }
   // Premium con más de 2 días por delante no necesita consultar Google Play al abrir.

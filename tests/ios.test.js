@@ -152,9 +152,9 @@ test("iPhone: compra Premium con el id de la cuenta y lo verifica el servidor de
   await waitFor(() => ["needsChoice", "synced"].includes(C.status().state), { label: "sesión" });
   if (C.status().state === "needsChoice") await C.resolveLink("merge");
   await waitFor(() => C.status().state === "synced" && h.doc.getElementById("premium-restore"), { label: "sincronizado", timeout: 4000 });
-  b.purchase = async () => ({ transactionId: "2000000123" });
+  b.purchase = async () => ({ productIdentifier: "solvipath_premium", transactionId: "2000000123" });
   h.doc.getElementById("premium-buy").click();
-  await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "premium", timeout: 4000 });
+  await waitFor(() => h.win.MPDDMembership.isPremium() && server.appleCalls.length, { label: "premium", timeout: 4000 });
   const o = b.calls.find((c) => c[0] === "purchase")[1];
   assert.equal(o.appAccountToken, uid);
   assert.equal(JSON.stringify(server.appleCalls[0]), JSON.stringify({ transactionId: "2000000123", productId: "solvipath_premium" }));
@@ -162,6 +162,27 @@ test("iPhone: compra Premium con el id de la cuenta y lo verifica el servidor de
   await h.win.MPDDPremium.syncPurchases();
   assert.ok(b.calls.some((c) => c[0] === "restore"));
   assert.equal(server.appleCalls.at(-1).transactionId, "2000000456");
+});
+
+test("iPhone: se puede comprar y restaurar sin cuenta; si Apple ya no la da por vigente, Premium se apaga", async () => {
+  const b = bridge();
+  const h = iphone(b);
+  await waitFor(() => h.doc.getElementById("premium-buy") && !h.doc.getElementById("premium-buy").disabled, { label: "precio", timeout: 4000 });
+  assert.ok(h.doc.getElementById("premium-restore"), "Restaurar aparece sin sesión");
+  const until = new Date(Date.now() + 7 * 864e5).toISOString();
+  b.purchase = async () => ({ productIdentifier: "solvipath_premium", transactionId: "1", expirationDate: until });
+  h.doc.getElementById("premium-buy").click();
+  await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "premium" });
+  assert.equal(b.calls.find((c) => c[0] === "purchase")[1].appAccountToken, undefined);
+  assert.match(h.doc.getElementById("membership-plan").textContent, /^Premium hasta \d\d\/\d\d\/\d{4}$/);
+  assert.equal(h.win.MPDDPremium.snowballLocked(null), false);
+  b.entitlements = [];
+  await h.win.MPDDPremium.syncPurchases();
+  assert.equal(h.win.MPDDMembership.isPremium(), false);
+  assert.match(h.doc.getElementById("premium-message").textContent, /cuenta de Apple/);
+  b.entitlements = [{ productIdentifier: "solvipath_premium", transactionId: "1", expirationDate: until }];
+  await h.win.MPDDPremium.syncPurchases();
+  assert.equal(h.win.MPDDMembership.isPremium(), true);
 });
 
 test("verificar-compra-apple: cuenta, producto, gracia, revocada y convivencia con Google Play", async () => {
