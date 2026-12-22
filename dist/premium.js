@@ -10,6 +10,8 @@
    - Premium incluye: sin anuncios y usar el método bola de nieve en «Tu plan de pagos». La comparación de métodos
      y la vista previa siguen siendo gratis; un plan que ya estaba guardado con bola de nieve se respeta.
      plan-ui.js y metodos.js preguntan MPDDPremium.snowballLocked() y muestran MPDDPremium.offer().
+   - iPhone: el mismo producto se vende con la App Store (StoreKit). La compra lleva el id del usuario como
+     appAccountToken y la Edge Function "verificar-compra-apple" pregunta el estado a Apple (ver IOS.md).
    Producto en Play Console: suscripción «solvipath_premium» con el plan base «mensual» (ver ANDROID.md). */
 (function () {
   "use strict";
@@ -57,14 +59,34 @@
       failed: "The purchase could not be completed. Please try again.",
     },
   };
-  const t = (k) => TXT[lang()][k];
+  /* En iPhone los textos no pueden nombrar otras tiendas (norma 2.3.10 de Apple) y hay que enlazar términos y privacidad. */
+  const TXT_IOS = {
+    es: {
+      terms: "Suscripción mensual con la App Store. El pago se carga a tu cuenta de Apple y se renueva cada mes, salvo que la canceles al menos 24 horas antes de que termine el periodo.",
+      signIn: "Inicia sesión o crea una cuenta (arriba, en Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de teléfono.",
+      verifying: "Verificando la compra con la App Store…",
+      pending: "Tu pago está pendiente. Premium se activará cuando la App Store lo confirme.",
+      notFound: "No encontramos una suscripción activa en esta cuenta de Apple.",
+      termsLink: "Términos de uso",
+      privacyLink: "Política de privacidad",
+    },
+    en: {
+      terms: "Monthly subscription through the App Store. Payment is charged to your Apple Account and renews every month unless you cancel at least 24 hours before the period ends.",
+      signIn: "Sign in or create an account (above, in Account) to subscribe. That way your Premium is kept even if you change phones.",
+      verifying: "Verifying the purchase with the App Store…",
+      pending: "Your payment is pending. Premium will turn on when the App Store confirms it.",
+      notFound: "We didn't find an active subscription on this Apple Account.",
+      termsLink: "Terms of use",
+      privacyLink: "Privacy policy",
+    },
+  };
+  const t = (k) => (isIOS && TXT_IOS[lang()][k]) || TXT[lang()][k];
 
   const cap = window.Capacitor;
   const isNative = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
-  /* iPhone: Premium todavía no se vende ahí. No se muestra la sección Membresía y la bola de nieve es gratis. */
   const isIOS = isNative && typeof cap.getPlatform === "function" && cap.getPlatform() === "ios";
   let NP = null;
-  if (isNative && !isIOS) {
+  if (isNative) {
     try {
       NP = (cap.Plugins && cap.Plugins.NativePurchases) || (cap.registerPlugin ? cap.registerPlugin("NativePurchases") : null);
     } catch (_) {
@@ -142,6 +164,18 @@
       if (userId()) row.append(button("premium-restore", t("restore"), () => syncPurchases(true), state.busy));
       info.textContent = t("terms");
       box.append(row, info);
+      if (isIOS) {
+        const links = doc.createElement("p");
+        links.className = "label premium-legal";
+        const link = (href, key) => {
+          const a = doc.createElement("a");
+          a.href = href;
+          a.textContent = t(key);
+          return a;
+        };
+        links.append(link("/terminos.html", "termsLink"), " · ", link("/privacidad.html", "privacyLink"));
+        box.append(links);
+      }
     }
     if (state.messageKey || state.message) {
       const msg = doc.createElement("p");
@@ -158,7 +192,9 @@
     render();
   }
 
-  /* ---------- Google Play ---------- */
+  /* ---------- tienda (Google Play o App Store) ---------- */
+  // Lo que se manda a verificar: el token de compra de Google o el número de transacción de Apple.
+  const proof = (p) => (p ? (isIOS ? p.transactionId : p.purchaseToken) : null);
   async function loadProduct() {
     try {
       const sup = await NP.isBillingSupported();
@@ -179,7 +215,7 @@
   async function verify(token) {
     const c = cloud();
     if (!c || typeof c.verifyPurchase !== "function") return { ok: false, error: "config" };
-    const r = await c.verifyPurchase(token, PRODUCT_ID);
+    const r = await c.verifyPurchase(token, PRODUCT_ID, isIOS ? "apple" : "google");
     if (r.ok && r.premium && window.MPDDMembership) await window.MPDDMembership.refresh();
     return r;
   }
@@ -201,27 +237,27 @@
         productIdentifier: PRODUCT_ID,
         planIdentifier: BASE_PLAN,
         productType: "subs",
-        appAccountToken: await accountToken(uid),
-        autoAcknowledgePurchases: false, // lo reconoce el servidor después de validar
+        appAccountToken: isIOS ? uid : await accountToken(uid), // StoreKit exige un UUID; el id del usuario ya lo es
+        autoAcknowledgePurchases: isIOS, // Google: lo reconoce el servidor después de validar. Apple: la suscripción sigue disponible para verificarla
       });
     } catch (e) {
       state.busy = false;
       const m = String((e && (e.code || e.message)) || e || "");
-      say(/cancel/i.test(m) ? "" : "failed");
+      say(/cancel/i.test(m) ? "" : /pending/i.test(m) ? "pending" : "failed");
       return;
     }
-    if (!tx || !tx.purchaseToken) {
+    if (!proof(tx)) {
       state.busy = false;
       say("failed");
       return;
     }
-    if (tx.purchaseState && tx.purchaseState !== "1") {
+    if (!isIOS && tx.purchaseState && tx.purchaseState !== "1") {
       state.busy = false;
       say("pending");
       return;
     }
     say("verifying");
-    const r = await verify(tx.purchaseToken);
+    const r = await verify(proof(tx));
     state.busy = false;
     say(resultKey(r, "done"));
   }
@@ -245,10 +281,12 @@
     if (manual) say("verifying");
     let best = null;
     try {
-      const r = await NP.getPurchases({ productType: "subs" });
-      const mine = ((r && r.purchases) || []).filter((p) => p && p.productIdentifier === PRODUCT_ID && p.purchaseToken && (!p.purchaseState || p.purchaseState === "1"));
+      // «Restaurar compra» en iPhone: pide a la App Store las compras de esta cuenta de Apple.
+      if (isIOS && manual) await NP.restorePurchases().catch(() => {});
+      const r = await NP.getPurchases(isIOS ? { productType: "subs", onlyCurrentEntitlements: true } : { productType: "subs" });
+      const mine = ((r && r.purchases) || []).filter((p) => p && p.productIdentifier === PRODUCT_ID && proof(p) && (isIOS || !p.purchaseState || p.purchaseState === "1"));
       for (const p of mine) {
-        const v = await verify(p.purchaseToken);
+        const v = await verify(proof(p));
         if (!best || (v.ok && v.premium) || (!best.ok && v.ok)) best = v;
         if (v.ok && v.premium) break;
       }
@@ -268,12 +306,20 @@
 
   /* ---------- arranque ---------- */
   function start() {
-    if (isIOS) return;
     render();
     window.addEventListener("mpdd-membership", render);
     doc.addEventListener("deudas:languagechange", render);
     if (!isNative || !NP) return;
     loadProduct();
+    // iPhone: renovaciones y pagos que estaban pendientes de aprobación llegan mientras la app está abierta.
+    if (isIOS && NP.addListener) {
+      try {
+        NP.addListener("transactionUpdated", () => {
+          syncedFor = null;
+          syncPurchases(false);
+        });
+      } catch (_) {}
+    }
     const c = cloud();
     if (c && typeof c.onChange === "function")
       c.onChange((st) => {
@@ -302,7 +348,7 @@
     en: { locked: "Using the snowball method in your plan is part of Premium, along with removing ads.", see: "See Premium" },
   };
   function snowballLocked(savedMethod) {
-    if (!isNative || isIOS) return false; // en la web Premium no se vende: la bola de nieve sigue gratis
+    if (!isNative) return false; // en la web Premium no se vende: la bola de nieve sigue gratis
     if (isPremium()) return false;
     return savedMethod !== "snowball"; // un plan que ya estaba guardado con bola de nieve se respeta
   }

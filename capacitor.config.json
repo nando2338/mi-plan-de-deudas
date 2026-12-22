@@ -8,7 +8,7 @@
   },
   "ios": {
     "backgroundColor": "#0b1f1a",
-    "includePlugins": ["@capacitor/app", "@capacitor/browser", "@capacitor/filesystem", "@capacitor/local-notifications", "@capacitor/share"]
+    "includePlugins": ["@capacitor-community/admob", "@capacitor/app", "@capacitor/browser", "@capacitor/filesystem", "@capacitor/local-notifications", "@capacitor/share", "@capgo/native-purchases"]
   },
   "plugins": {
     "LocalNotifications": { "smallIcon": "ic_stat_solvipath", "iconColor": "#0b1f1a" }

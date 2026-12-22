@@ -5,27 +5,33 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
-const { load, closeAll, waitFor, sleep, debt } = require("./harness");
+const { load, closeAll, waitFor, sleep, debt, session } = require("./harness");
+const { FakeServer } = require("./fake-supabase");
 test.afterEach(closeAll);
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 
-test("iPhone: proyecto, enlace de los correos, privacidad y plugins sin anuncios ni compras", () => {
+test("iPhone: proyecto, enlace de los correos, privacidad, anuncios y plugins", () => {
   const plist = read("ios/App/App/Info.plist");
   assert.match(plist, /CFBundleURLSchemes<\/key>\s*<array>\s*<string>com\.solvipath\.app</);
   assert.match(plist, /ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/);
+  assert.match(plist, /GADApplicationIdentifier<\/key>\s*<string>ca-app-pub-\d+~\d+</, "sin este ID la app se cierra al abrir");
+  assert.match(plist, /cstr6suwn9\.skadnetwork/);
+  assert.doesNotMatch(plist, /NSUserTrackingUsageDescription/, "no se pide permiso de rastreo");
   const proj = read("ios/App/App.xcodeproj/project.pbxproj");
   assert.match(proj, /PRODUCT_BUNDLE_IDENTIFIER = com\.solvipath\.app;/);
   assert.match(proj, /BadgePlugin\.swift in Sources/);
   assert.match(proj, /PrivacyInfo\.xcprivacy in Resources/);
   const c = JSON.parse(read("capacitor.config.json"));
-  assert.ok(!c.ios.includePlugins.some((p) => /admob|purchases/.test(p)));
-  assert.doesNotMatch(read("ios/App/CapApp-SPM/Package.swift"), /Admob|NativePurchases/i);
+  const spm = read("ios/App/CapApp-SPM/Package.swift");
+  assert.match(spm, /admob/);
+  assert.match(spm, /native-purchases/);
+  assert.ok(!c.android.includePlugins.some((p) => /filesystem|share/.test(p)), "Android no cambia");
   for (const p of ["@capacitor-community/admob", "@capgo/native-purchases", "@capacitor/local-notifications"]) assert.ok(c.android.includePlugins.includes(p), p);
 });
 
 function bridge() {
-  const b = { notifs: [], delivered: [], badges: [], files: [], shared: [], used: [] };
+  const b = { notifs: [], delivered: [], badges: [], files: [], shared: [], used: [], calls: [], entitlements: [], np: {} };
   b.install = (win) => {
     win.URL.createObjectURL = () => "blob:https://localhost/" + b.files.length + "-" + Math.random();
     win.URL.revokeObjectURL = () => {};
@@ -42,6 +48,16 @@ function bridge() {
       },
       SolviBadge: { set: async ({ count }) => b.badges.push(count) },
       Filesystem: { writeFile: async (o) => (b.files.push(o), { uri: "file:///cache/" + o.path }), deleteFile: async () => {} },
+      AdMob: Object.fromEntries(["initialize", "showBanner", "hideBanner", "resumeBanner", "removeBanner"].map((n) => [n, async (o) => void b.calls.push([n, o])]).concat([["requestConsentInfo", async () => ({ status: "NOT_REQUIRED", canRequestAds: true, privacyOptionsRequirementStatus: "NOT_REQUIRED", isConsentFormAvailable: false })]])),
+      NativePurchases: {
+        addListener: (n, cb) => (b.np[n] = cb),
+        isBillingSupported: async () => ({ isBillingSupported: true }),
+        getProducts: async () => ({ products: [{ identifier: "solvipath_premium", priceString: "US$ 2.99" }] }),
+        purchaseProduct: async (o) => (b.calls.push(["purchase", o]), b.purchase(o)),
+        restorePurchases: async () => void b.calls.push(["restore"]),
+        getPurchases: async (o) => (b.calls.push(["getPurchases", o]), { purchases: b.entitlements }),
+        manageSubscriptions: async () => {},
+      },
       Share: { share: async (o) => b.shared.push(o) },
     };
     win.Capacitor = {
@@ -55,22 +71,20 @@ function bridge() {
 }
 const iphone = (b, storage = {}) => load({ beforeParse: b.install, storage: Object.assign({ "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Uno"), debt("d2", "Dos")]) }, storage) });
 
-test("iPhone: sin Premium, sin anuncios y bola de nieve gratis; nada menciona Android ni Google Play", async () => {
+test("iPhone: Premium con textos de la App Store, enlaces legales y nada que mencione Android ni Google Play", async () => {
   const b = bridge();
   const h = iphone(b);
-  await sleep(1200);
+  await waitFor(() => h.doc.getElementById("premium-buy") && !h.doc.getElementById("premium-buy").disabled, { label: "precio", timeout: 4000 });
   assert.ok(h.doc.documentElement.classList.contains("native-ios"));
-  assert.ok(!b.used.includes("AdMob") && !b.used.includes("NativePurchases"));
-  assert.equal(h.win.MPDDAdMob, undefined);
-  assert.equal(h.win.MPDDPremium.snowballLocked(null), false);
-  assert.equal(h.doc.getElementById("premium-box"), null);
-  assert.match(read("dist/native.css"), /html\.native-ios #membership-section,html\.native-ios \.native-install\{display:none!important\}/);
-  assert.equal(h.doc.querySelector(".premium-tag"), null);
   assert.ok(h.doc.querySelector(".native-install #installApp"));
+  assert.match(h.doc.getElementById("premium-buy").textContent, /US\$ 2\.99 al mes/);
+  assert.match(h.doc.getElementById("premium-box").textContent, /App Store/);
+  assert.deepEqual([...h.doc.querySelectorAll(".premium-legal a")].map((a) => a.getAttribute("href")), ["/terminos.html", "/privacidad.html"]);
+  assert.equal(h.win.MPDDPremium.snowballLocked(null), true);
   const visible = [];
   const walk = (n) => {
     if (n.nodeType === 3) return void visible.push(n.data);
-    if (n.nodeType !== 1 || n.hidden || /^(SCRIPT|STYLE)$/.test(n.tagName) || ["membership-section", "installHelp"].includes(n.id)) return;
+    if (n.nodeType !== 1 || n.hidden || /^(SCRIPT|STYLE)$/.test(n.tagName) || n.id === "installHelp") return;
     n.childNodes.forEach(walk);
   };
   h.doc.querySelectorAll(".app-view").forEach((v) => v.childNodes.forEach(walk)); // también las pestañas ocultas
@@ -106,4 +120,73 @@ test("iPhone: descargar un respaldo abre la hoja de compartir con el archivo", a
   assert.equal(b.files[0].path, "mi_respaldo.json");
   assert.equal(b.files[0].data, '{"a":"ñ"}');
   assert.equal(b.shared[0].files[0], "file:///cache/mi_respaldo.json");
+});
+
+test("iPhone: el banner usa el ID de iOS", async () => {
+  const b = bridge();
+  const h = iphone(b);
+  const orig = h.win.HTMLElement.prototype.getBoundingClientRect;
+  h.win.HTMLElement.prototype.getBoundingClientRect = function () {
+    if (/safe-area-inset-bottom/.test(this.style.cssText) || (this.style.visibility === "hidden" && this.style.position === "fixed")) return { height: 34 };
+    if (this.classList.contains("ad-slot--bar")) return { x: 0, left: 0, right: 360, width: 360, height: 56, bottom: h.win.innerHeight - 98, top: h.win.innerHeight - 154 };
+    return orig.call(this);
+  };
+  await waitFor(() => b.calls.some((c) => c[0] === "showBanner"), { label: "banner", timeout: 4000 });
+  const o = b.calls.find((c) => c[0] === "showBanner")[1];
+  assert.notEqual(o.adId, "ca-app-pub-5613295828939818/9004682382", "no es el de Android");
+  assert.equal(o.margin, 67, "98 px hasta la barra + 3 para centrar − 34 del área segura");
+});
+
+test("iPhone: compra Premium con el id de la cuenta y lo verifica el servidor de Apple; restaurar también", async () => {
+  const b = bridge();
+  const server = new FakeServer();
+  server.appleCalls = [];
+  server.verifyApple = (body, uid) => {
+    server.appleCalls.push(body);
+    server.memberships.set(uid, { user_id: uid, plan: "premium_apple", activa: true, vence_en: new Date(Date.now() + 30 * 864e5).toISOString() });
+    return { data: { premium: true, reason: null }, error: null };
+  };
+  const uid = server.addUser("a@ejemplo.test", "x12345678");
+  const h = load({ config: "test", server, beforeParse: b.install, storage: { "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Uno")]), "mpdd-cloud-active-v1": "1", "sb-fake-auth-token": session("a@ejemplo.test", uid) } });
+  const C = h.win.MPDDCloud;
+  await waitFor(() => ["needsChoice", "synced"].includes(C.status().state), { label: "sesión" });
+  if (C.status().state === "needsChoice") await C.resolveLink("merge");
+  await waitFor(() => C.status().state === "synced" && h.doc.getElementById("premium-restore"), { label: "sincronizado", timeout: 4000 });
+  b.purchase = async () => ({ transactionId: "2000000123" });
+  h.doc.getElementById("premium-buy").click();
+  await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "premium", timeout: 4000 });
+  const o = b.calls.find((c) => c[0] === "purchase")[1];
+  assert.equal(o.appAccountToken, uid);
+  assert.equal(JSON.stringify(server.appleCalls[0]), JSON.stringify({ transactionId: "2000000123", productId: "solvipath_premium" }));
+  b.entitlements = [{ productIdentifier: "solvipath_premium", transactionId: "2000000456" }];
+  await h.win.MPDDPremium.syncPurchases();
+  assert.ok(b.calls.some((c) => c[0] === "restore"));
+  assert.equal(server.appleCalls.at(-1).transactionId, "2000000456");
+});
+
+test("verificar-compra-apple: cuenta, producto, gracia, revocada y convivencia con Google Play", async () => {
+  const E = await import(path.join(ROOT, "supabase/functions/verificar-compra-apple/estado.mjs"));
+  const now = Date.now();
+  const jws = (o) => "x." + Buffer.from(JSON.stringify(o)).toString("base64url") + ".y";
+  const resp = (status, tx = {}, ren = {}, top = {}) => ({ bundleId: "com.solvipath.app", environment: "Production", data: [{ lastTransactions: [{ status, originalTransactionId: "1", signedTransactionInfo: jws({ bundleId: "com.solvipath.app", productId: "solvipath_premium", appAccountToken: "U1-ABC".toLowerCase(), expiresDate: now + 1000, ...tx }), signedRenewalInfo: jws(ren) }] }], ...top });
+  const ev = (r, u = "u1-abc") => E.evaluar(r, "solvipath_premium", "com.solvipath.app", u, now);
+  assert.equal(ev(resp(1)).activa, true);
+  assert.equal(ev(resp(1), "otra").motivo, "other_account");
+  assert.equal(ev(resp(1, { appAccountToken: undefined })).motivo, "other_account");
+  assert.equal(ev(resp(1, { productId: "otro" })).motivo, "not_found");
+  assert.equal(ev(resp(1, {}, {}, { bundleId: "com.otra" })).valida, false);
+  assert.equal(ev(resp(2)).activa, false);
+  assert.equal(ev(resp(5)).activa, false);
+  assert.equal(ev(resp(4, { expiresDate: now - 1 }, { gracePeriodExpiresDate: now + 5000 })).activa, true);
+  assert.equal(ev(resp(4, { expiresDate: now - 1 })).activa, false);
+  const iso = (ms) => new Date(now + ms).toISOString();
+  const compra = [{ activa: true, vence_en: iso(1000) }];
+  assert.equal(E.membresia(compra, null, now).plan, "premium_apple");
+  assert.equal(E.membresia(compra, { plan: "premium_google", activa: true, vence_en: iso(9000) }, now), null);
+  assert.equal(E.membresia(compra, { plan: "premium_google", activa: true, vence_en: iso(10) }, now).plan, "premium_apple");
+  assert.equal(E.membresia([], { plan: "premium_google", activa: true, vence_en: iso(9000) }, now), null);
+  assert.equal(E.membresia([], { plan: "premium_apple", activa: true, vence_en: iso(9000) }, now).activa, false);
+  const G = await import(path.join(ROOT, "supabase/functions/verificar-compra/estado.mjs"));
+  assert.equal(G.membresia([], { plan: "premium_apple", activa: true, vence_en: iso(9000) }, now), null, "la de Google no apaga la de Apple");
+  assert.match(read("supabase/migrations/20261222000000_compras_apple.sql"), /revoke all on public\.compras_apple from public, anon, authenticated/);
 });

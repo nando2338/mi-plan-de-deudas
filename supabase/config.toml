@@ -21,3 +21,7 @@ verify_jwt = false
 # 3.2: verificar-compra valida ella misma el token del usuario (getUser) y la compra con Google Play.
 [functions.verificar-compra]
 verify_jwt = false
+
+# verificar-compra-apple: igual que la anterior, pero pregunta a Apple (app de iPhone).
+[functions.verificar-compra-apple]
+verify_jwt = false

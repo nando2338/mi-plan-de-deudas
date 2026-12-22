@@ -28,8 +28,13 @@
       console.log("SHOT " + tab);
       await wait(7000);
     }
-    const membresia = document.getElementById("membership-section");
-    out("membresia-visible", !!(membresia && membresia.offsetHeight));
+    const box = document.getElementById("premium-box");
+    out("premium", box ? box.textContent.slice(0, 120) : null);
+    out("anuncio", { barra: document.body.classList.contains("has-ad-bar"), prueba: window.MPDDAdMob && window.MPDDAdMob.IS_TEST });
+    if (box) box.scrollIntoView();
+    await wait(1500);
+    console.log("SHOT premium");
+    await wait(6000);
   } catch (e) {
     out("ERROR", String((e && e.stack) || e));
   }

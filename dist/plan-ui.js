@@ -634,7 +634,6 @@
     // En la web Premium no se vende, así que ahí la bola de nieve sigue gratis.
     const cap = window.Capacitor;
     if (!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform())) return false;
-    if (typeof cap.getPlatform === "function" && cap.getPlatform() === "ios") return false; // en iPhone Premium aún no se vende
     const M = window.MPDDMembership;
     if (M && M.isPremium()) return false;
     return !(saved && saved.method === "snowball");

@@ -1,4 +1,4 @@
-/* SolviPath 3.1: anuncios de AdMob, solo dentro de la app de Android.
+/* SolviPath 3.1: anuncios de AdMob, solo dentro de las apps de Android y iPhone.
    En la web no hace nada (sale de inmediato). Orden:
    1. Pide el estado de consentimiento (Google UMP) y muestra el formulario si la ley lo exige (UE, Reino Unido,
       estados de EE. UU.). Los textos del formulario se configuran en AdMob → Privacidad y mensajes.
@@ -11,14 +11,19 @@
   /* IDs de AdMob de SolviPath (cuenta pub-5613295828939818). El ID de la app está en
      android/app/src/main/res/values/strings.xml (admob_app_id). Para probar sin generar clics inválidos,
      agrega tu celular en AdMob → Configuración → Dispositivos de prueba; nunca toques tus propios anuncios. */
-  const TEST_BANNER_ID = "ca-app-pub-3940256099942544/6300978111";
-  const BANNER_ID = "ca-app-pub-5613295828939818/9004682382"; // «Banner inferior»
+  const isIOS = !!(window.MPDDNative && window.MPDDNative.isIOS);
+  const TEST_BANNER_ID = isIOS ? "ca-app-pub-3940256099942544/2934735716" : "ca-app-pub-3940256099942544/6300978111";
+  /* iPhone: ID de PRUEBA de Google hasta crear la app de iOS en AdMob. Cambiarlo aquí y en ios/App/App/Info.plist
+     (GADApplicationIdentifier); ios.yml no sube a App Store Connect mientras siga el de prueba. En iPhone no se pide
+     permiso de rastreo (ATT): los anuncios se muestran sin el identificador de publicidad. */
+  const IOS_BANNER_ID = "ca-app-pub-3940256099942544/2934735716";
+  const BANNER_ID = isIOS ? IOS_BANNER_ID : "ca-app-pub-5613295828939818/9004682382"; // «Banner inferior»
   const IS_TEST = BANNER_ID === TEST_BANNER_ID;
   const BANNER_HEIGHT = 50;
 
   const nat = window.MPDDNative;
   const cap = window.Capacitor;
-  if (!nat || !nat.isNative || nat.isIOS || !cap) return; // en iPhone todavía no hay anuncios
+  if (!nat || !nat.isNative || !cap) return;
   let AdMob = null;
   try {
     AdMob = (cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin ? cap.registerPlugin("AdMob") : null);
@@ -61,10 +66,21 @@
   let busy = Promise.resolve();
   const queue = (fn) => (busy = busy.then(fn).catch(() => {}));
 
+  /* En iPhone el margen se cuenta desde el área segura, no desde el borde de la pantalla. */
+  function safeBottom() {
+    if (!isIOS) return 0;
+    const probe = doc.createElement("div");
+    probe.style.cssText = "position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px)";
+    doc.body.append(probe);
+    const h = probe.getBoundingClientRect().height;
+    probe.remove();
+    return h;
+  }
+
   function onBar(state) {
     if (!started) return;
     const want = !!state.visible && state.height > 0;
-    const m = Math.round(state.bottom + Math.max(0, (state.height - BANNER_HEIGHT) / 2));
+    const m = Math.round(state.bottom + Math.max(0, (state.height - BANNER_HEIGHT) / 2) - safeBottom());
     if (want && (!shown || Math.abs(m - margin) > 2)) {
       margin = m;
       shown = true;

@@ -416,6 +416,10 @@ function createFakeLib(server, win) {
             if (typeof server.verifyPurchase !== "function") return { data: null, error: { message: "not found" } };
             return server.verifyPurchase(o && o.body, s.user.id);
           }
+          if (name === "verificar-compra-apple") {
+            if (typeof server.verifyApple !== "function") return { data: null, error: { message: "not found" } };
+            return server.verifyApple(o && o.body, s.user.id);
+          }
           for (const [email, u] of server.users) if (u.id === s.user.id) server.users.delete(email);
           return { data: { deleted: true }, error: null };
         },
