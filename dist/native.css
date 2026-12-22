@@ -17,3 +17,6 @@ html.native-app #installApp,html.native-app #installHelp{display:none!important}
 .native-reminders .row label{font-weight:700}
 .native-reminders select,.native-reminders input[type=time]{min-height:44px;border:1px solid var(--line,#e1e8e1);border-radius:10px;padding:0 10px;background:#fff}
 .native-reminders .status{margin:8px 0 0;color:var(--muted,#657875)}
+/* iPhone: sin sección Membresía (Premium aún no se vende ahí) y campos de 16 px para que iOS no acerque la pantalla al escribir. */
+html.native-ios #membership-section,html.native-ios .native-install{display:none!important}
+html.native-ios input,html.native-ios select,html.native-ios textarea{font-size:16px!important}

@@ -1,0 +1,99 @@
+# App de iPhone (Capacitor).
+#   - simulador: compila sin firma, abre la app con datos de ejemplo y guarda capturas. Corre en cada cambio.
+#   - app-store: archiva, firma y sube a App Store Connect (TestFlight). Solo a mano y con los 4 Secrets de IOS.md.
+name: iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      subir:
+        description: "Subir a App Store Connect (TestFlight)"
+        type: boolean
+        default: false
+  push:
+    branches: [ios-app]
+    paths:
+      - "ios/**"
+      - "dist/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  simulador:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Agregar la prueba automática (solo simulador)
+        run: |
+          cp ios/ci/smoke.js ios/App/App/public/smoke.js
+          sed -i '' 's#</body>#<script src="/smoke.js" defer></script></body>#' ios/App/App/public/index.html
+          grep -c smoke.js ios/App/App/public/index.html
+      - name: Compilar para el simulador
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+      - name: Abrir la app y tomar capturas
+        run: bash ios/ci/simulador.sh build/Build/Products/Debug-iphonesimulator/App.app capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-iphone
+          path: capturas
+
+  app-store:
+    if: github.event_name == 'workflow_dispatch' && inputs.subir
+    needs: simulador
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+      APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+      APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Comprobar los Secrets
+        run: |
+          for v in APPSTORE_KEY_P8 APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || { echo "::error::Falta el Secret $v. Ver IOS.md."; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Archivar, firmar y subir
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$APPSTORE_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$APPSTORE_KEY_ID" -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID")
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" "${AUTH[@]}" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"

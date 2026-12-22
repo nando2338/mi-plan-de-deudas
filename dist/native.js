@@ -1,15 +1,21 @@
-/* SolviPath 3.0: comportamiento propio de la app de Android (Capacitor).
+/* SolviPath: comportamiento propio de las apps de Android (3.0) y iPhone (Capacitor).
    En la web este archivo no hace nada: sale de inmediato si no está dentro de la app.
    Plugins usados sin empaquetador mediante el puente de Capacitor: App, Browser, LocalNotifications. */
 (function () {
   "use strict";
   const cap = window.Capacitor;
   const isNative = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
-  window.MPDDNative = { isNative };
+  const isIOS = isNative && typeof cap.getPlatform === "function" && cap.getPlatform() === "ios";
+  window.MPDDNative = { isNative, isIOS };
   if (!isNative) return;
 
   const doc = document;
   doc.documentElement.classList.add("native-app");
+  if (isIOS) {
+    doc.documentElement.classList.add("native-ios");
+    const install = doc.getElementById("installApp"); // la app ya está instalada: sin «Instala nuestra aplicación»
+    if (install && install.closest("section")) install.closest("section").classList.add("native-install");
+  }
   const SITE = "https://www.solvipath.com";
   const LEGAL = ["/privacidad.html", "/terminos.html", "/eliminar-cuenta.html"];
 
@@ -24,6 +30,7 @@
   const Browser = plugin("Browser");
   const LN = plugin("LocalNotifications");
   const SystemBars = plugin("SystemBars");
+  const Badge = isIOS ? plugin("SolviBadge") : null; // ios/App/App/BadgePlugin.swift
   const lang = () => (doc.documentElement.lang === "en" ? "en" : "es");
 
   /* ---- Áreas seguras: el contenido se dibuja bajo las barras del sistema y native.css agrega el margen ---- */
@@ -86,6 +93,47 @@
     }
     return nativeOpen ? nativeOpen.call(window, url, target, features) : null;
   };
+
+  /* ---- iPhone: los enlaces de descarga (respaldo, CSV, calendario) no hacen nada en el WebView.
+     Se guarda el archivo en la caché de la app y se abre la hoja de compartir («Guardar en Archivos», correo…). ---- */
+  if (isIOS) {
+    const Filesystem = plugin("Filesystem");
+    const Share = plugin("Share");
+    const blobs = new Map();
+    const create = URL.createObjectURL.bind(URL);
+    const revoke = URL.revokeObjectURL.bind(URL);
+    URL.createObjectURL = (b) => {
+      const u = create(b);
+      blobs.set(u, b);
+      return u;
+    };
+    URL.revokeObjectURL = (u) => {
+      blobs.delete(u);
+      revoke(u);
+    };
+    const shareFile = async (blob, name) => {
+      const path = String(name || "solvipath.txt").replace(/[^\w.-]+/g, "_");
+      const saved = await Filesystem.writeFile({ path, data: await blob.text(), directory: "CACHE", encoding: "utf8" });
+      try {
+        await Share.share({ files: [saved.uri] });
+      } catch (_) {
+        /* la persona cerró la hoja de compartir */
+      } finally {
+        Filesystem.deleteFile({ path, directory: "CACHE" }).catch(() => {});
+      }
+    };
+    doc.addEventListener(
+      "click",
+      (e) => {
+        const a = e.target && e.target.closest ? e.target.closest("a[download]") : null;
+        const blob = a && blobs.get(a.href);
+        if (!blob) return;
+        e.preventDefault();
+        shareFile(blob, a.getAttribute("download")).catch(() => {});
+      },
+      true
+    );
+  }
 
   /* ---- Botón «atrás»: cierra diálogos y menús; en la pantalla principal sale de la app ---- */
   function backPressed() {
@@ -276,7 +324,12 @@
         list.push({ id: hash(e.key), pay: e.pay, title: tx().nTitle, body: e.body, channelId: CHANNEL, schedule: { at: when, allowWhileIdle: true }, smallIcon: "ic_stat_solvipath", badge: 1 }); // badge: cada pago pendiente suma 1 al número del ícono
       }
       list.sort((a, b) => a.schedule.at - b.schedule.at);
-      const batch = list.slice(0, 60); // Android limita las alarmas por app; se reprograma al abrir la app.
+      const batch = list.slice(0, 60); // Android limita las alarmas por app y iPhone admite 64; se reprograma al abrir la app.
+      if (isIOS) {
+        // En iPhone `badge` es el número total del ícono, no una suma: cada aviso lleva los pagos avisados hasta ese día.
+        const pays = new Set(deliveredPays);
+        for (const n of batch) n.badge = pays.add(n.pay).size;
+      }
       const map = readMap();
       for (const n of batch) {
         map[n.id] = { p: n.pay, t: n.schedule.at.getTime() };
@@ -313,6 +366,7 @@
      - si un mismo pago tiene dos avisos (p. ej. 3 días antes y el mismo día), queda solo el más reciente.
      Así el número baja solo cuando el pago se registra. */
   let tidying = false;
+  let deliveredPays = []; // pagos pendientes con aviso en la barra (para el número del ícono en iPhone)
   async function tidyDelivered() {
     if (!LN || !LN.getDeliveredNotifications || tidying) return;
     tidying = true;
@@ -343,6 +397,8 @@
         if (LN.removeDeliveredNotifications) await LN.removeDeliveredNotifications({ notifications: remove });
         else if (LN.removeDeliveredNotificationsById) await LN.removeDeliveredNotificationsById({ ids: remove.map((n) => n.id) });
       }
+      deliveredPays = [...keep.keys()];
+      if (Badge) await Badge.set({ count: keep.size }).catch(() => {});
       // Olvida los avisos que ya no están ni programados ni en la barra.
       const pending = await LN.getPending().catch(() => null);
       const alive = new Set([...keep.values()].map((k) => String(k.n.id)).concat(((pending && pending.notifications) || []).map((n) => String(n.id))));

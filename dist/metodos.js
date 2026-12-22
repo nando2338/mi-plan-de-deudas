@@ -494,7 +494,7 @@
       b.dataset.method = method;
       // 3.2: marca «Premium» cuando usar bola de nieve en el plan requiere Premium.
       const cap = window.Capacitor;
-      const inApp = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()); // en la web la bola de nieve es gratis
+      const inApp = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform() && !(typeof cap.getPlatform === "function" && cap.getPlatform() === "ios")); // en la web y en iPhone la bola de nieve es gratis
       if (method === "snowball" && inApp && !(window.MPDDMembership && window.MPDDMembership.isPremium())) {
         const tag = el("span", "premium-tag", "Premium");
         tag.dataset.localizedOutput = "true";

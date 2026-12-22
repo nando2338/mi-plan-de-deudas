@@ -18,7 +18,7 @@
 
   const nat = window.MPDDNative;
   const cap = window.Capacitor;
-  if (!nat || !nat.isNative || !cap) return;
+  if (!nat || !nat.isNative || nat.isIOS || !cap) return; // en iPhone todavía no hay anuncios
   let AdMob = null;
   try {
     AdMob = (cap.Plugins && cap.Plugins.AdMob) || (cap.registerPlugin ? cap.registerPlugin("AdMob") : null);

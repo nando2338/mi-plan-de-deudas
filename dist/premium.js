@@ -61,8 +61,10 @@
 
   const cap = window.Capacitor;
   const isNative = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+  /* iPhone: Premium todavía no se vende ahí. No se muestra la sección Membresía y la bola de nieve es gratis. */
+  const isIOS = isNative && typeof cap.getPlatform === "function" && cap.getPlatform() === "ios";
   let NP = null;
-  if (isNative) {
+  if (isNative && !isIOS) {
     try {
       NP = (cap.Plugins && cap.Plugins.NativePurchases) || (cap.registerPlugin ? cap.registerPlugin("NativePurchases") : null);
     } catch (_) {
@@ -266,6 +268,7 @@
 
   /* ---------- arranque ---------- */
   function start() {
+    if (isIOS) return;
     render();
     window.addEventListener("mpdd-membership", render);
     doc.addEventListener("deudas:languagechange", render);
@@ -299,7 +302,7 @@
     en: { locked: "Using the snowball method in your plan is part of Premium, along with removing ads.", see: "See Premium" },
   };
   function snowballLocked(savedMethod) {
-    if (!isNative) return false; // en la web Premium no se vende: la bola de nieve sigue gratis
+    if (!isNative || isIOS) return false; // en la web Premium no se vende: la bola de nieve sigue gratis
     if (isPremium()) return false;
     return savedMethod !== "snowball"; // un plan que ya estaba guardado con bola de nieve se respeta
   }
