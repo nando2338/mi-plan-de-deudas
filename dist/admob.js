@@ -13,10 +13,10 @@
      agrega tu celular en AdMob → Configuración → Dispositivos de prueba; nunca toques tus propios anuncios. */
   const isIOS = !!(window.MPDDNative && window.MPDDNative.isIOS);
   const TEST_BANNER_ID = isIOS ? "ca-app-pub-3940256099942544/2934735716" : "ca-app-pub-3940256099942544/6300978111";
-  /* iPhone: ID de PRUEBA de Google hasta crear la app de iOS en AdMob. Cambiarlo aquí y en ios/App/App/Info.plist
-     (GADApplicationIdentifier); ios.yml no sube a App Store Connect mientras siga el de prueba. En iPhone no se pide
-     permiso de rastreo (ATT): los anuncios se muestran sin el identificador de publicidad. */
-  const IOS_BANNER_ID = "ca-app-pub-3940256099942544/2934735716";
+  /* iPhone: el ID de la app está en ios/App/App/Info.plist (GADApplicationIdentifier). La prueba en simulador de ios.yml
+     los cambia por los de prueba de Google. En iPhone no se pide permiso de rastreo (ATT): los anuncios se muestran
+     sin el identificador de publicidad. */
+  const IOS_BANNER_ID = "ca-app-pub-5613295828939818/1500015278"; // «Banner inferior iPhone»
   const BANNER_ID = isIOS ? IOS_BANNER_ID : "ca-app-pub-5613295828939818/9004682382"; // «Banner inferior»
   const IS_TEST = BANNER_ID === TEST_BANNER_ID;
   const BANNER_HEIGHT = 50;

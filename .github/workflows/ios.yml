@@ -39,8 +39,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx cap sync ios
-      - name: Agregar la prueba automática (solo simulador)
+      - name: Agregar la prueba automática y los anuncios de prueba (solo simulador)
         run: |
+          sed -i '' 's#ca-app-pub-5613295828939818/1500015278#ca-app-pub-3940256099942544/2934735716#' ios/App/App/public/admob.js
+          sed -i '' 's#ca-app-pub-5613295828939818~7642430993#ca-app-pub-3940256099942544~1458002511#' ios/App/App/Info.plist
+          grep -q 3940256099942544 ios/App/App/Info.plist
           cp ios/ci/smoke.js ios/App/App/public/smoke.js
           sed -i '' 's#</body>#<script src="/smoke.js" defer></script></body>#' ios/App/App/public/index.html
           grep -c smoke.js ios/App/App/public/index.html

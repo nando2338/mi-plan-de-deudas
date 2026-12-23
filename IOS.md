@@ -36,7 +36,7 @@ Para subir a TestFlight: **Run workflow** con «Subir a App Store Connect» marc
 | `APPSTORE_ISSUER_ID` | ID del emisor |
 | `APPLE_TEAM_ID` | ID del equipo (developer.apple.com → Membership) |
 
-**4. AdMob.** Agregar una app de iOS y un banner. Reemplazar los IDs de prueba en `ios/App/App/Info.plist` (`GADApplicationIdentifier`) y en `dist/admob.js` (`IOS_BANNER_ID`). El workflow no sube la app mientras sigan los de prueba.
+**4. AdMob.** Hecho el 22-dic-2026: app de iOS y banner creados, con sus IDs en `ios/App/App/Info.plist` (`GADApplicationIdentifier`) y en `dist/admob.js` (`IOS_BANNER_ID`). Falta vincular la tienda en AdMob cuando la app esté publicada. La prueba en simulador usa los IDs de prueba de Google.
 
 **5. Supabase.**
 1. SQL Editor: ejecutar `supabase/migrations/20261222000000_compras_apple.sql`.
