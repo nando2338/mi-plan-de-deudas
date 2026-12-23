@@ -48,6 +48,10 @@
       await sinAnuncio(); // en cada pantalla: el permiso de anuncios puede llegar tarde y volver a mostrarlo
       await wait(2000);
       out("desborde-" + tab, document.documentElement.scrollWidth - window.innerWidth);
+      if (tab === "more") { // los campos de fecha de iOS se salían de la tarjeta
+        const [desde, hasta, caja] = ["#csv-from", "#csv-to"].map((q) => document.querySelector(q)).concat(document.querySelector("#csv-to").closest(".settings-block")).map((e) => e.getBoundingClientRect());
+        out("fechas", desde.right <= hasta.left && hasta.right <= caja.right + 1 ? "ok" : "ERROR " + [desde.right, hasta.left, hasta.right, caja.right]);
+      }
       await shot(tab + "-" + lang);
     }
     const box = document.getElementById("premium-box");
