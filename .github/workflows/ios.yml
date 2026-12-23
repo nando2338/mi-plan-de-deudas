@@ -30,7 +30,7 @@ concurrency:
 jobs:
   simulador:
     runs-on: macos-26-intel # las Mac arm64 de GitHub pasan horas sin cupo; para el simulador da igual
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

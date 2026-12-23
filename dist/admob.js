@@ -114,6 +114,8 @@
     }
     return AdMob.initialize({ initializeForTesting: IS_TEST }).then(() => {
       started = true;
+      /* En iPhone, ocultar un anuncio que aún no llega no tiene efecto: se oculta en cuanto llegue. */
+      if (isIOS) AdMob.addListener("bannerAdLoaded", () => hidden && queue(() => AdMob.hideBanner()));
       window.MPDDAds.onBar(onBar);
       window.MPDDAds.setNative(true);
     });

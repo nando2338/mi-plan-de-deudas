@@ -49,7 +49,7 @@ function bridge() {
       SystemBars: { setStyle: async (o) => void b.calls.push(["style", o]) },
       SolviBadge: { set: async ({ count }) => b.badges.push(count) },
       Filesystem: { writeFile: async (o) => (b.files.push(o), { uri: "file:///cache/" + o.path }), deleteFile: async () => {} },
-      AdMob: Object.fromEntries(["initialize", "showBanner", "hideBanner", "resumeBanner", "removeBanner"].map((n) => [n, async (o) => void b.calls.push([n, o])]).concat([["requestConsentInfo", async () => ({ status: "NOT_REQUIRED", canRequestAds: true, privacyOptionsRequirementStatus: "NOT_REQUIRED", isConsentFormAvailable: false })]])),
+      AdMob: Object.fromEntries(["initialize", "showBanner", "hideBanner", "resumeBanner", "removeBanner"].map((n) => [n, async (o) => void b.calls.push([n, o])]).concat([["requestConsentInfo", async () => ({ status: "NOT_REQUIRED", canRequestAds: true, privacyOptionsRequirementStatus: "NOT_REQUIRED", isConsentFormAvailable: false })], ["addListener", (n, cb) => (b.np[n] = cb)]])),
       NativePurchases: {
         addListener: (n, cb) => (b.np[n] = cb),
         isBillingSupported: async () => ({ isBillingSupported: true }),
@@ -124,7 +124,7 @@ test("iPhone: descargar un respaldo abre la hoja de compartir con el archivo", a
   assert.equal(b.shared[0].files[0], "file:///cache/mi_respaldo.json");
 });
 
-test("iPhone: el banner usa el ID de iOS", async () => {
+test("iPhone: el banner usa el ID de iOS y no aparece si llega cuando debe estar oculto", async () => {
   const b = bridge();
   const h = iphone(b);
   const orig = h.win.HTMLElement.prototype.getBoundingClientRect;
@@ -137,6 +137,13 @@ test("iPhone: el banner usa el ID de iOS", async () => {
   const o = b.calls.find((c) => c[0] === "showBanner")[1];
   assert.notEqual(o.adId, "ca-app-pub-5613295828939818/9004682382", "no es el de Android");
   assert.equal(o.margin, 67, "98 px hasta la barra + 3 para centrar − 34 del área segura");
+  b.np.bannerAdLoaded();
+  await sleep(50);
+  assert.ok(!b.calls.some((c) => c[0] === "hideBanner"), "si debe verse, no se oculta al llegar");
+  h.win.MPDDAds.setNative(false); // se oculta antes de que llegue el anuncio (diálogo abierto, Premium…)
+  await waitFor(() => b.calls.filter((c) => c[0] === "hideBanner").length === 1, { label: "ocultar" });
+  b.np.bannerAdLoaded();
+  await waitFor(() => b.calls.filter((c) => c[0] === "hideBanner").length === 2, { label: "ocultar al llegar" });
 });
 
 test("iPhone: compra Premium con el id de la cuenta y lo verifica el servidor de Apple; restaurar también", async () => {

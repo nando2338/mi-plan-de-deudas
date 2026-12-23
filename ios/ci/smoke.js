@@ -60,7 +60,7 @@
     window.MPDDNavigate("home");
     window.MPDDAds.setNative(true);
     await P.AdMob.resumeBanner().catch(() => {});
-    await wait(4000);
+    await wait(15000);
     out("anuncio", { barra: document.body.classList.contains("has-ad-bar"), prueba: window.MPDDAdMob && window.MPDDAdMob.IS_TEST });
     await shot("anuncio");
   } catch (e) {
