@@ -56,6 +56,12 @@
     if (box) box.scrollIntoView();
     await wait(1500);
     await shot("premium-" + lang);
+    /* El inicio otra vez: en la Mac de GitHub la primera pantalla puede salir a medio pintar. */
+    window.MPDDNavigate("home");
+    window.scrollTo(0, 0);
+    await sinAnuncio();
+    await wait(5000);
+    await shot("inicio-" + lang);
     if (lang === "es") return prepare("en");
     window.MPDDNavigate("home");
     window.MPDDAds.setNative(true);
