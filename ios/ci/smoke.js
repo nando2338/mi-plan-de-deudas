@@ -35,6 +35,8 @@
     await P.Filesystem.writeFile({ path: "smoke.txt", data: "ñ", directory: "CACHE", encoding: "utf8" }).then((r) => out("archivo", r.uri.slice(0, 7)), (e) => out("archivo", "ERROR " + e.message));
     out("editar", window.MPDDApp.updateDebts([{ id: "s1", minPayment: 96 }]));
     /* Las capturas de la ficha van sin anuncio; la última muestra la app con el anuncio de prueba. */
+    for (let i = 0; i < 120 && !document.body.classList.contains("has-ad-bar"); i++) await wait(500); // que el anuncio llegue antes de ocultarlo
+    await wait(3000);
     const sinAnuncio = async () => {
       window.MPDDAds.setNative(false);
       await wait(800);
