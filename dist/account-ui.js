@@ -37,6 +37,9 @@
     passwordRepeat: "Repite la contraseña",
     passwordRecovery: "Nueva contraseña (mínimo 6 caracteres)",
     enter: "Entrar",
+    register: "Registrarse",
+    haveAccount: "¿Ya tienes cuenta? Entrar",
+    authTitleSignup: "Crea tu cuenta gratis",
     magic: "Enviarme un enlace mágico",
     forgot: "¿Olvidaste tu contraseña?",
     google: "Continuar con Google (próximamente)",
@@ -278,6 +281,26 @@
   let view = null; // "disabled" | "signedOut" | "recovery" | "signedIn"
   let tab = "login";
 
+  /* 3.2.1: a device that never had an account is invited to register ("Registrarse");
+     one that already had one sees "Entrar". Only a yes/no mark is stored, no personal data. */
+  const HAD_ACCOUNT = "mpdd-had-account-v1";
+  let hadAccount = false; // used when localStorage cannot be written
+  function knowsAccount() {
+    try {
+      // The sync state of an earlier session also counts: sessions closed before 3.2.1 left no mark.
+      return hadAccount || localStorage.getItem(HAD_ACCOUNT) === "1" || localStorage.getItem(Cloud._internals.STATE_KEY) !== null;
+    } catch (_) {
+      return hadAccount;
+    }
+  }
+  function rememberAccount(on) {
+    hadAccount = on;
+    try {
+      if (on) localStorage.setItem(HAD_ACCOUNT, "1");
+      else localStorage.removeItem(HAD_ACCOUNT);
+    } catch (_) {}
+  }
+
   /* ---------- sign-in / create-account dialog (1.4) ---------- */
   function brandBlock() {
     return el("div", { class: "auth-brand" }, el("img", { src: "/logo-encabezado.png", alt: "", width: "44", height: "44" }), el("strong", { class: "auth-brand-name", text: "SolviPath" }), el("span", { class: "auth-brand-tagline", text: T.tagline }));
@@ -324,7 +347,6 @@
   function openAuth(opts = {}) {
     authReason = opts.reason || null;
     if (opts.tab) tab = opts.tab;
-    authTitle.textContent = authReason ? T["ask_" + authReason] : T.authTitle;
     const ek = errorKey(Cloud.status());
     if (ek) say(authDetail, ek, true);
     else authDetail.textContent = "";
@@ -348,6 +370,7 @@
   function renderSignedOut() {
     const body = authBody;
     body.replaceChildren();
+    authTitle.textContent = authReason ? T["ask_" + authReason] : tab === "signup" ? T.authTitleSignup : T.authTitle;
     const tabs = el("div", { class: "switch account-tabs", role: "tablist" });
     const tLogin = btn(T.tabLogin, () => ((tab = "login"), renderSignedOut()), tab === "login" ? "active" : "");
     const tSignup = btn(T.tabSignup, () => ((tab = "signup"), renderSignedOut()), tab === "signup" ? "active" : "");
@@ -405,7 +428,7 @@
       const accept = el("label", { class: "account-accept", for: "acc-accept" }, check, " ", el("span", { text: T.acceptA }), " ", t, " ", el("span", { text: T.acceptB }), " ", p, " ", el("span", { text: T.acceptC }), ".");
       const msg = message();
       const resendS = resendButton(form, msg, () => email.input.value);
-      form.append(email.wrap, pass.wrap, pass2.wrap, accept, el("div", { class: "actions" }, btn(T.createBtn, null, "save", "submit")), googleButton(), msg, resendS);
+      form.append(email.wrap, pass.wrap, pass2.wrap, accept, el("div", { class: "actions" }, btn(T.createBtn, null, "save", "submit")), el("div", { class: "actions" }, btn(T.haveAccount, () => ((tab = "login"), renderSignedOut()), "ghost account-have")), googleButton(), msg, resendS);
       form.onsubmit = async (e) => {
         e.preventDefault();
         if (pass.input.value.length < 6) return say(msg, "m_passwordLength", true);
@@ -420,6 +443,8 @@
           pass.input.value = pass2.input.value = "";
           if (r.result === "checkEmail") {
             say(msg, "m_checkSignup");
+            rememberAccount(true);
+            renderEntry();
             resendS.hidden = false;
           } else msg.textContent = "";
         } else say(msg, resultKey(r), true);
@@ -444,7 +469,10 @@
   }
   // Más → Cuenta without a session: sign-in lives behind the header icon and the dialog.
   function renderPanelSignedOut() {
-    body.replaceChildren(el("div", { class: "actions" }, btn(T.enter, () => openAuth({ tab: "login" }), "save account-panel-enter")));
+    if (knowsAccount()) return body.replaceChildren(el("div", { class: "actions" }, btn(T.enter, () => openAuth({ tab: "login" }), "save account-panel-enter")));
+    body.replaceChildren(
+      el("div", { class: "actions" }, btn(T.register, () => openAuth({ tab: "signup" }), "save account-panel-enter"), btn(T.haveAccount, () => openAuth({ tab: "login" }))),
+    );
   }
   function renderRecovery() {
     body.replaceChildren(el("div", { class: "actions" }, btn(T.recContinue, () => openRecovery(), "save")));
@@ -713,6 +741,8 @@
       }
       // 2.0: cerrar sesión y borrar la copia local sin preguntar, y confirmar.
       await Cloud.signOut({ keepLocal: false, reload: false });
+      rememberAccount(false);
+      renderEntry();
       openDialog([el("h2", { text: T.d_title }), el("p", { class: "account-deleted", text: r.accountDeleted ? T.d_done : T.d_partial }), el("div", { class: "modalbuttons" }, btn(T.ok, () => (closeDialog(), location.reload()), "save"))], true);
     }, "save danger");
     final.disabled = true;
@@ -799,7 +829,7 @@
   const signedOutForSure = () => !Cloud.status().userId && Cloud.status().state === "signedOut";
 
   const headerBox = el("div", { class: "account-header", hidden: true });
-  const enterBtn = btn(T.enter, () => openAuth({ tab: "login" }), "account-enter");
+  const enterBtn = btn(T.enter, () => openAuth({ tab: knowsAccount() ? "login" : "signup" }), "account-enter");
   const initial = el("span", { class: "account-initial", "aria-hidden": "true", "data-localized-output": "true" });
   const avatar = el("button", { type: "button", class: "account-avatar", id: "account-avatar", "aria-expanded": "false", "aria-controls": "account-menu" }, initial, el("span", { class: "visually-hidden", text: T.menuLabel }));
   const menuEmail = el("span", { "data-localized-output": "true" });
@@ -873,10 +903,21 @@
     a.setAttribute("tabindex", "-1");
     if (a.focus) a.focus();
   }
+  // Header button and Más → Cuenta, after the "had an account" mark changes.
+  function renderEntry() {
+    renderHeader(Cloud.status());
+    renderHomeCard();
+    if (view === "signedOut") renderPanelSignedOut();
+  }
   function renderHeader(s) {
     const signedIn = !!s.userId;
     headerBox.hidden = s.state === "disabled" || (!signedIn && s.state !== "signedOut");
     enterBtn.hidden = signedIn;
+    const known = knowsAccount();
+    setText(enterBtn, known ? T.enter : T.register);
+    enterBtn.classList.toggle("account-register", !known);
+    // Phones: the language selector moves to the second row so the bigger button fits.
+    if (top) top.classList.toggle("top-register", !known && !headerBox.hidden && !signedIn);
     avatar.hidden = !signedIn;
     if (!signedIn) closeMenu(false);
     const email = s.email || "";
@@ -904,7 +945,7 @@
   if (homeOverview) homeOverview.after(homeCard);
   else if (home) home.prepend(homeCard);
   function renderHomeCard() {
-    homeCard.hidden = !(accountsOn() && signedOutForSure() && !snoozed("homeCard"));
+    homeCard.hidden = !(accountsOn() && signedOutForSure() && !knowsAccount() && !snoozed("homeCard"));
   }
 
   /* ---------- 1.4: ask for an account at important moments ---------- */
@@ -942,6 +983,7 @@
 
   Cloud.onChange((s) => {
     const signedIn = !!s.userId;
+    if (signedIn && !hadAccount) rememberAccount(true);
     renderHeader(s);
     renderHomeCard();
     if (signedIn) closeAuth();

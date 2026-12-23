@@ -83,3 +83,8 @@ header .top .private{order:3;flex:0 0 100%}
 @media(max-width:400px){header .top .language-control select{width:72px;min-width:0;padding:0}header .top .brand i{width:40px;height:40px;margin-right:8px}header .brand-tagline{font-size:12px}}
 /* 3.2: Premium (bola de nieve) */
 .premium-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.02em;padding:1px 6px;border-radius:999px;background:#f3c969;color:#1f2a1d;vertical-align:middle}.premium-offer{display:inline}.premium-offer .premium-see{margin-left:6px}
+/* 3.2.1: "Registrarse" (nobody has had an account on this device yet): bigger and amber so it stands out */
+.account-enter.account-register{min-height:46px;padding:0 18px;border-color:#f3c969;background:#f3c969;color:#1f2a1d;font-size:16px;font-weight:800}
+.account-enter.account-register:hover{background:#f7d684}
+@media(max-width:560px){header .top.top-register .brand{flex:1 1 calc(100% - 150px)}header .top.top-register .private{order:3;flex:1 1 calc(100% - 110px);min-width:0;margin-top:0}header .top.top-register .language-control{order:4}}
+#account-root .account-panel-enter{min-height:44px}

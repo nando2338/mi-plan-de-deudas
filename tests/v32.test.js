@@ -21,14 +21,14 @@ const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
 
 /* ---------- proyecto ---------- */
 test("3.2: versión, plugin de compras, archivos nuevos y función verificar-compra", () => {
-  assert.match(read("dist/app-version.js"), /VERSION='3\.2'/);
-  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.2'/);
+  assert.match(read("dist/app-version.js"), /VERSION='3\.2(\.\d+)?'/);
+  assert.match(read("dist/sw.js"), /CACHE='mpd-cache-v3\.2(\.\d+)?'/);
   assert.match(read("dist/sw.js"), /'\/premium\.js'/);
   assert.match(read("dist/index.html"), /<script src="\/admob\.js" defer><\/script><script src="\/premium\.js" defer><\/script>/);
   const pkg = JSON.parse(read("package.json"));
-  assert.equal(pkg.version, "3.2.0");
+  assert.match(pkg.version, /^3\.2\.\d+$/);
   assert.match(pkg.dependencies["@capgo/native-purchases"], /^\^8\./);
-  assert.match(read("android/app/build.gradle"), /versionName "3\.2\.0"/);
+  assert.match(read("android/app/build.gradle"), /versionName "3\.2\.\d+"/);
   assert.match(read("android/capacitor.settings.gradle"), /capgo-native-purchases/);
   assert.match(read("supabase/config.toml"), /\[functions\.verificar-compra\]\s*\nverify_jwt = false/);
   const mig = read("supabase/migrations/20261220000000_v3_2_compras_google.sql");
