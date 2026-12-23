@@ -913,7 +913,7 @@
   function wipeLocal() {
     if (locked()) return false;
     const keep = new Set(["deudas-lang-v1"]);
-    const exact = new Set([KEY, ...window.DebtBackupPlus.PREFS, "mpdd-foreground-notices-sent-v1", "mpdd-plan-draft-v1", "mpdd-account-prompts-v1", "mpdd-push-device-v1", "mpdd-gastos-fijos-v1", "mpdd-gastos-categorias-v1"]);
+    const exact = new Set([KEY, ...window.DebtBackupPlus.PREFS, "mpdd-foreground-notices-sent-v1", "mpdd-plan-draft-v1", "mpdd-account-prompts-v1", "mpdd-had-account-v1", "mpdd-push-device-v1", "mpdd-gastos-fijos-v1", "mpdd-gastos-categorias-v1"]);
     const keys = [];
     for (let i = 0; i < ls.length; i++) keys.push(ls.key(i));
     for (const k of keys) {

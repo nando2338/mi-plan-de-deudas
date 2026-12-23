@@ -148,6 +148,7 @@ test("iniciar sesión sin confirmar el correo: mensaje claro y opción de reenvi
   const h = load({ config: "test", server, storage: ES });
   await sleep(50);
   h.doc.querySelector(".account-header .account-enter").click();
+  [...h.doc.querySelectorAll("#account-auth-dialog button")].find((b) => b.textContent === "Iniciar sesión").click();
   const form = h.doc.querySelector("#account-auth-dialog form");
   h.doc.getElementById("acc-login-email").value = "sin@ejemplo.test";
   h.doc.getElementById("acc-login-password").value = "secreto123";

@@ -13,6 +13,7 @@ const byText = (h, sel, text) => [...h.doc.querySelectorAll(sel + " button")].fi
 
 function openAuth(h) {
   h.doc.querySelector("header .account-enter").click();
+  [...h.doc.querySelectorAll("#account-auth-dialog button")].find((b) => /^(Iniciar sesión|Sign in)$/.test(b.textContent)).click();
   return h.doc.getElementById("account-auth-dialog");
 }
 

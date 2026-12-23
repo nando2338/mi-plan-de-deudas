@@ -56,7 +56,7 @@ test("configurada pero sin sesión: ninguna solicitud de red ni carga de supabas
   // Optional sign-in behind the header icon, without blocking the app.
   assert.equal(h.doc.querySelector("dialog[open]"), null);
   h.doc.querySelector(".account-header .account-enter").click();
-  assert.ok(h.doc.getElementById("acc-login-email"));
+  assert.ok(h.doc.getElementById("acc-signup-email"));
   assert.equal(h.net.createClient, 0, "abrir el formulario no carga Supabase");
   h.close();
 });
@@ -80,8 +80,9 @@ test("subida inicial: con la nube vacía sube automáticamente las deudas locale
   const local = [debt("d1", "Tarjeta A", { history: [{ amount: 50, date: "2026-10-01" }] }), debt("d2", "Préstamo", { currency: "COP", balance: 1000000, initial: 1500000, due: "" })];
   const h = load({ config: "test", server, storage: Object.assign({}, ES, { "nando-deudas-v1": JSON.stringify(local), "deudas-budget-v1": JSON.stringify({ income: 10, essential: 1, fixed: 1, variable: 1, minimums: 1, extra: 1 }) }) });
   await sleep(50);
-  // Sign in through the UI (header "Entrar" -> dialog).
+  // Sign in through the UI (header "Registrarse" -> dialog -> "Iniciar sesión").
   h.doc.querySelector(".account-header .account-enter").click();
+  [...h.doc.querySelectorAll("#account-auth-dialog button")].find((b) => b.textContent === "Iniciar sesión").click();
   h.doc.getElementById("acc-login-email").value = "a@ejemplo.test";
   h.doc.getElementById("acc-login-password").value = "contraseña1";
   h.doc.querySelector("#account-auth-dialog form").dispatchEvent(new h.win.Event("submit", { cancelable: true }));

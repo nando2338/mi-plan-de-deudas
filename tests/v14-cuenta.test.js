@@ -40,7 +40,7 @@ test("sin configuración de nube: no hay ícono, ni tarjeta, ni pregunta", async
   assert.deepEqual(Object.keys(Object.fromEntries(Object.entries(h.win.localStorage))), ["deudas-lang-v1"]);
 });
 
-test("ícono sin sesión: botón 'Entrar' en el encabezado de todas las pestañas, junto al idioma", async () => {
+test("ícono sin sesión: botón 'Registrarse' en el encabezado de todas las pestañas, junto al idioma", async () => {
   const server = new FakeServer();
   const h = load({ config: "test", server, storage: ES });
   await sleep(60);
@@ -52,7 +52,8 @@ test("ícono sin sesión: botón 'Entrar' en el encabezado de todas las pestaña
   assert.ok(!box.contains($(h, ".language-control")) && !$(h, ".language-control").contains(box), "no se superponen: son elementos distintos");
   assert.equal([...top.children].indexOf(box), top.children.length - 1, "va al final (a la derecha) de la barra");
   const enter = box.querySelector(".account-enter");
-  assert.equal(enter.textContent, "Entrar");
+  assert.equal(enter.textContent, "Registrarse");
+  assert.ok(enter.classList.contains("account-register"), "destacado");
   assert.equal(enter.hidden, false);
   assert.equal(box.querySelector(".account-avatar").hidden, true);
   for (const tab of ["home", "plan", "methods", "calendar", "chart", "more"]) {
@@ -63,23 +64,26 @@ test("ícono sin sesión: botón 'Entrar' en el encabezado de todas las pestaña
   // Opens the sign-in / create-account dialog without loading Supabase.
   enter.click();
   assert.ok(authOpen(h));
-  assert.ok(h.doc.getElementById("acc-login-email"));
-  assert.ok(byText(h, "#account-auth-dialog", "Crear cuenta"), "pestaña para crear cuenta");
+  assert.ok(h.doc.getElementById("acc-signup-email"), "abre el registro");
+  assert.equal(h.doc.getElementById("account-auth-title").textContent, "Crea tu cuenta gratis");
+  byText(h, "#account-auth-dialog", "¿Ya tienes cuenta? Entrar").click();
+  assert.ok(h.doc.getElementById("acc-login-email"), "quien ya tiene cuenta puede entrar");
   assert.equal(h.net.createClient, 0);
   h.doc.getElementById("acc-login-password").value = "secreta123";
   byText(h, "#account-auth-dialog .modalbuttons", "Cerrar").click();
   assert.equal(authOpen(h), false, "se puede cerrar");
   assert.equal(h.doc.getElementById("acc-login-password"), null, "la contraseña escrita no queda en la página");
-  // Más without a session: a short line and the "Entrar" button, no forms.
+  // Más without a session: a short line and the buttons, no forms.
   const root = h.doc.getElementById("account-root");
   assert.equal(root.querySelector("form"), null);
-  byText(h, "#account-root", "Entrar").click();
+  assert.ok(byText(h, "#account-root", "Registrarse"));
+  byText(h, "#account-root", "¿Ya tienes cuenta? Entrar").click();
   assert.ok(authOpen(h));
   // English.
   h.doc.getElementById("language-choice").value = "en";
   h.doc.getElementById("language-choice").dispatchEvent(new h.win.Event("change"));
   await sleep(20);
-  assert.equal(enter.textContent, "Sign in now");
+  assert.equal(enter.textContent, "Sign up");
   assert.match(h.doc.getElementById("account-auth-title").textContent, /Sign in to your account/);
 });
 
@@ -148,6 +152,32 @@ test("ícono con sesión: inicial del correo y menú accesible (Escape, clic afu
 });
 
 /* ---------------- 2. Inicio card ---------------- */
+
+test("3.2.1: quien ya tuvo cuenta en el dispositivo ve 'Entrar'; al borrar los datos vuelve 'Registrarse'", async () => {
+  const server = new FakeServer();
+  const uid = server.addUser("ana@ejemplo.test", "x12345678");
+  const h = await linked(server, "ana@ejemplo.test", uid);
+  const enter = $(h, ".account-enter");
+  await h.win.MPDDCloud.signOut({ keepLocal: true });
+  assert.equal(enter.hidden, false);
+  assert.equal(enter.textContent, "Entrar");
+  assert.equal(enter.classList.contains("account-register"), false);
+  assert.equal($(h, "#account-home-card").hidden, true, "no se le pide crear otra cuenta");
+  enter.click();
+  assert.ok(h.doc.getElementById("acc-login-email"), "abre 'Iniciar sesión'");
+  const saved = Object.fromEntries(Object.entries(h.win.localStorage));
+  const again = load({ config: "test", server, storage: saved });
+  await sleep(60);
+  assert.equal($(again, ".account-enter").textContent, "Entrar", "también al volver a abrir la app");
+  // Session closed before 3.2.1: no mark, but the sync state is there.
+  delete saved["mpdd-had-account-v1"];
+  const old = load({ config: "test", server, storage: saved });
+  await sleep(60);
+  assert.equal($(old, ".account-enter").textContent, "Entrar");
+  const wiped = await linked(server, "ana@ejemplo.test", uid);
+  await wiped.win.MPDDCloud.signOut({ keepLocal: false, reload: false });
+  assert.equal(wiped.win.localStorage.getItem("mpdd-had-account-v1"), null);
+});
 
 test("tarjeta en Inicio sin sesión: 'Crear cuenta' abre el registro y 'Ahora no' la oculta 7 días", async () => {
   const server = new FakeServer();
