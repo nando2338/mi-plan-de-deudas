@@ -29,3 +29,5 @@ html.native-ios .native-reminders .row button:not(.ghost){border:0;background:#1
 html.native-ios .stats{grid-template-columns:1fr 1fr}
 html.native-ios .language-control{opacity:.85}
 html.native-ios .language-control select{color-scheme:dark}
+/* iPhone: los campos de fecha y hora traen un ancho mínimo propio y se salían de la tarjeta. */
+html.native-ios input[type=date],html.native-ios input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;min-height:44px}
