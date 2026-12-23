@@ -28,3 +28,4 @@ html.native-ios .native-reminders .row button{min-height:44px;padding:0 16px;bor
 html.native-ios .native-reminders .row button:not(.ghost){border:0;background:#146a55;color:#fff}
 html.native-ios .stats{grid-template-columns:1fr 1fr}
 html.native-ios .language-control{opacity:.85}
+html.native-ios .language-control select{color-scheme:dark}
