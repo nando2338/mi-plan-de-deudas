@@ -37,7 +37,7 @@
       per: { 1: (p) => p + " al mes", 6: (p) => p + " cada 6 meses", 12: (p) => p + " al año" },
       save: (n) => "Ahorras " + n + " %",
       terms: "Suscripción con Google Play. Se renueva al final de cada periodo hasta que la canceles en Google Play.",
-      signIn: "Inicia sesión o crea una cuenta (arriba, en Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.",
+      signIn: "Inicia sesión o crea una cuenta (en Más → Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.",
       restore: "Restaurar compra",
       manage: "Administrar suscripción",
       verifying: "Verificando la compra con Google Play…",
@@ -58,7 +58,7 @@
       per: { 1: (p) => p + " per month", 6: (p) => p + " every 6 months", 12: (p) => p + " per year" },
       save: (n) => "Save " + n + "%",
       terms: "Subscription through Google Play. It renews at the end of each period until you cancel it in Google Play.",
-      signIn: "Sign in or create an account (above, in Account) to subscribe. That way your Premium is kept even if you change phones.",
+      signIn: "Sign in or create an account (in More → Account) to subscribe. That way your Premium is kept even if you change phones.",
       restore: "Restore purchase",
       manage: "Manage subscription",
       verifying: "Verifying the purchase with Google Play…",
@@ -288,8 +288,6 @@
     const uid = userId();
     if (!uid && !isIOS) {
       say("signIn");
-      const acc = doc.getElementById("account-root");
-      if (acc && acc.scrollIntoView) acc.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     state.busy = true;
@@ -461,9 +459,7 @@
     return savedMethod !== "snowball"; // un plan que ya estaba guardado con bola de nieve se respeta
   }
   function showMembership() {
-    if (window.MPDDNavigate) window.MPDDNavigate("more");
-    const sec = doc.getElementById("membership-section");
-    if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.MPDDSettings) window.MPDDSettings.open("premium");
   }
   /* Mensaje con botón «Ver Premium»; before() se llama antes de ir a Membresía (por ejemplo, cerrar el asistente). */
   function offer(before) {

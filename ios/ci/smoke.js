@@ -49,15 +49,17 @@
       await wait(2000);
       out("desborde-" + tab, document.documentElement.scrollWidth - window.innerWidth);
       if (tab === "more") { // los campos de fecha de iOS se salían de la tarjeta
+        window.MPDDSettings.open("exportar");
         const [desde, hasta, caja] = ["#csv-from", "#csv-to"].map((q) => document.querySelector(q)).concat(document.querySelector("#csv-to").closest(".settings-block")).map((e) => e.getBoundingClientRect());
         out("fechas", desde.right <= hasta.left && hasta.right <= caja.right + 1 ? "ok" : "ERROR " + [desde.right, hasta.left, hasta.right, caja.right]);
+        window.MPDDSettings.back();
       }
       await shot(tab + "-" + lang);
     }
     const box = document.getElementById("premium-box");
     out("premium", box ? box.textContent.slice(0, 120) : null);
     await sinAnuncio();
-    if (box) box.scrollIntoView();
+    window.MPDDPremium.showMembership();
     await wait(1500);
     await shot("premium-" + lang);
     /* El inicio otra vez: en la Mac de GitHub la primera pantalla puede salir a medio pintar. */

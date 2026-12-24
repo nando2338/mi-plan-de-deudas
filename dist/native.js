@@ -154,6 +154,7 @@
       if (!menu.hidden) menu.hidden = true;
       return;
     }
+    if (window.MPDDSettings && window.MPDDSettings.back()) return; // de una pantalla de Configuración al menú
     const home = doc.querySelector('.bottom-nav [data-target]');
     const current = doc.querySelector('.bottom-nav [aria-current="page"], .bottom-nav .active, .bottom-nav [aria-selected="true"]');
     if (home && current && current !== home && typeof window.MPDDNavigate === "function") {
@@ -189,8 +190,8 @@
   const MAP_KEY = "mpdd-native-avisos-v1"; // id del aviso → pago al que corresponde (para el número del ícono)
   const HORIZON_DAYS = 45;
   const T = {
-    es: { title: "Avisos de pago en este teléfono", intro: "SolviPath te avisa de tus pagos aunque la app esté cerrada, y el ícono de la app muestra cuántos pagos tienes pendientes, como los mensajes sin leer. Se programan en el teléfono y no necesitan conexión.", enable: "Activar avisos", disable: "Desactivar avisos", time: "Hora del aviso", days: "Avisar con anticipación", d1: "1 día antes", d3: "3 días antes", d7: "7 días antes", on: "Avisos activados.", off: "Avisos desactivados.", denied: "El permiso de notificaciones está desactivado. Actívalo en los ajustes del teléfono para recibir avisos.", err: "No se pudieron programar los avisos.", channel: "Recordatorios de pago", chDesc: "Avisos de pagos y gastos fijos próximos", nTitle: "SolviPath", count: (n) => "Avisos programados: " + n + "." },
-    en: { title: "Payment alerts on this phone", intro: "SolviPath alerts you about your payments even when the app is closed, and the app icon shows how many payments are pending, like unread messages. They are scheduled on the phone and need no connection.", enable: "Turn on alerts", disable: "Turn off alerts", time: "Alert time", days: "Notify in advance", d1: "1 day before", d3: "3 days before", d7: "7 days before", on: "Alerts turned on.", off: "Alerts turned off.", denied: "Notification permission is off. Turn it on in the phone settings to receive alerts.", err: "Alerts could not be scheduled.", channel: "Payment reminders", chDesc: "Alerts for upcoming payments and fixed expenses", nTitle: "SolviPath", count: (n) => "Scheduled alerts: " + n + "." },
+    es: { title: "Avisos de pago en este teléfono", intro: "Llegan aunque la app esté cerrada y sin conexión. El ícono de la app muestra cuántos pagos tienes pendientes.", enable: "Recibir avisos de pago", time: "Hora del aviso", days: "Avisar con anticipación", d1: "1 día", d3: "3 días", d7: "7 días", on: "Avisos activados.", off: "Avisos desactivados.", denied: "El permiso de notificaciones está desactivado. Actívalo en los ajustes del teléfono para recibir avisos.", err: "No se pudieron programar los avisos.", channel: "Recordatorios de pago", chDesc: "Avisos de pagos y gastos fijos próximos", nTitle: "SolviPath", count: (n) => "Avisos programados: " + n + "." },
+    en: { title: "Payment alerts on this phone", intro: "They arrive even when the app is closed and offline. The app icon shows how many payments are pending.", enable: "Get payment alerts", time: "Alert time", days: "Notify in advance", d1: "1 day", d3: "3 days", d7: "7 days", on: "Alerts turned on.", off: "Alerts turned off.", denied: "Notification permission is off. Turn it on in the phone settings to receive alerts.", err: "Alerts could not be scheduled.", channel: "Payment reminders", chDesc: "Alerts for upcoming payments and fixed expenses", nTitle: "SolviPath", count: (n) => "Scheduled alerts: " + n + "." },
   };
   const tx = () => T[lang()];
   const S = () => window.MPDDSchedule;
@@ -435,6 +436,8 @@
       if (p !== "granted") return;
       localStorage.setItem(OPT_KEY, "true");
       const n = await reschedule();
+      showEnabled();
+      doc.dispatchEvent(new Event("mpdd:avisoschange"));
       if (statusEl) statusEl.textContent = tx().on + " " + tx().count(n);
     } catch (_) {
     } finally {
@@ -452,7 +455,9 @@
 
   /* ---- Bloque de ajustes (reemplaza al de avisos web, que no aplica dentro de la app) ---- */
   let statusEl = null;
+  let showEnabled = () => {}; // pone el interruptor como está guardado
   function refreshStatus() {
+    showEnabled();
     if (statusEl && enabled()) statusEl.textContent = tx().on + " " + tx().count(lastCount);
   }
   function buildBlock() {
@@ -465,53 +470,74 @@
     box.className = "settings-block native-reminders";
     const intro = doc.createElement("p");
     intro.className = "label";
-    const row1 = doc.createElement("div");
-    row1.className = "row";
-    const on = doc.createElement("button");
-    on.type = "button";
-    const off = doc.createElement("button");
-    off.type = "button";
-    off.className = "ghost";
-    row1.append(on, off);
+    const row1 = doc.createElement("label");
+    row1.className = "switch-row";
+    const onText = doc.createElement("span");
+    const on = doc.createElement("input");
+    on.type = "checkbox";
+    on.setAttribute("role", "switch");
+    on.id = "native-enabled";
+    row1.append(onText, on);
     const row2 = doc.createElement("div");
-    row2.className = "row";
+    row2.className = "native-options";
     const tl = doc.createElement("label");
     tl.htmlFor = "native-time";
     const time = doc.createElement("input");
     time.type = "time";
     time.id = "native-time";
-    const dl = doc.createElement("label");
-    dl.htmlFor = "native-days";
-    const days = doc.createElement("select");
+    const dl = doc.createElement("div");
+    dl.id = "native-days-label";
+    const days = doc.createElement("div");
     days.id = "native-days";
-    for (const n of [1, 3, 7]) {
-      const o = doc.createElement("option");
-      o.value = String(n);
-      days.append(o);
+    days.className = "switch";
+    days.setAttribute("role", "group");
+    days.setAttribute("aria-labelledby", dl.id);
+    const dayButtons = [1, 3, 7].map((n) => {
+      const b = doc.createElement("button");
+      b.type = "button";
+      b.dataset.days = String(n);
+      b.addEventListener("click", () => {
+        pickDays(n);
+        change();
+      });
+      days.append(b);
+      return b;
+    });
+    let daysBefore = 3;
+    function pickDays(n) {
+      daysBefore = n;
+      for (const b of dayButtons) {
+        const active = Number(b.dataset.days) === n;
+        b.classList.toggle("active", active);
+        b.setAttribute("aria-pressed", String(active));
+      }
     }
     row2.append(tl, time, dl, days);
     statusEl = doc.createElement("p");
     statusEl.className = "status";
     statusEl.setAttribute("role", "status");
-    box.append(intro, row1, row2, statusEl);
+    box.append(row1, intro, row2, statusEl);
+    showEnabled = () => {
+      on.checked = enabled();
+      row2.hidden = !on.checked;
+    };
     title.after(box);
     function text() {
       const t = tx();
       title.textContent = t.title;
       intro.textContent = t.intro;
-      on.textContent = t.enable;
-      off.textContent = t.disable;
+      onText.textContent = t.enable;
       tl.textContent = t.time;
       dl.textContent = t.days;
-      [t.d1, t.d3, t.d7].forEach((s, i) => (days.options[i].textContent = s));
+      [t.d1, t.d3, t.d7].forEach((s, i) => (dayButtons[i].textContent = s));
     }
     function load() {
       const cfg = S() ? S().readAvisos(localStorage) : { time: "08:00", daysBefore: 3 };
       time.value = cfg.time;
-      days.value = String(cfg.daysBefore);
+      pickDays(cfg.daysBefore);
     }
     function save() {
-      const v = { daysBefore: Number(days.value) };
+      const v = { daysBefore };
       if (time.value) v.time = time.value;
       try {
         localStorage.setItem(S().AVISOS_KEY, JSON.stringify(v));
@@ -520,30 +546,30 @@
     }
     text();
     load();
+    showEnabled();
     if (enabled()) rescheduleSoon();
-    on.addEventListener("click", async () => {
+    on.addEventListener("change", async () => {
+      const want = on.checked;
+      on.disabled = true;
       try {
-        localStorage.setItem(ASKED_KEY, "1");
-        const p = await permission(true); // también se pide aquí, cuando la persona toca el botón
-        if (p !== "granted") {
-          statusEl.textContent = tx().denied;
-          return;
+        if (want) {
+          localStorage.setItem(ASKED_KEY, "1");
+          const p = await permission(true); // también se pide aquí, cuando la persona activa los avisos
+          if (p !== "granted") {
+            statusEl.textContent = tx().denied;
+            return;
+          }
         }
-        localStorage.setItem(OPT_KEY, "true");
-        save();
+        localStorage.setItem(OPT_KEY, String(want));
+        if (want) save();
+        else doc.dispatchEvent(new Event("mpdd:avisoschange"));
         const n = await reschedule();
-        statusEl.textContent = tx().on + " " + tx().count(n);
+        statusEl.textContent = want ? tx().on + " " + tx().count(n) : tx().off;
       } catch (_) {
         statusEl.textContent = tx().err;
-      }
-    });
-    off.addEventListener("click", async () => {
-      try {
-        localStorage.setItem(OPT_KEY, "false");
-        await reschedule();
-        statusEl.textContent = tx().off;
-      } catch (_) {
-        statusEl.textContent = tx().err;
+      } finally {
+        on.disabled = false;
+        showEnabled();
       }
     });
     const change = () => {
@@ -551,9 +577,9 @@
       if (enabled()) rescheduleSoon();
     };
     time.addEventListener("change", change);
-    days.addEventListener("change", change);
     doc.addEventListener("deudas:languagechange", () => {
       text();
+      refreshStatus();
       if (enabled()) rescheduleSoon();
     });
     return true;

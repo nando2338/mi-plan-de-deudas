@@ -248,8 +248,8 @@ test("app: compra cancelada por la persona no muestra error; compra pendiente av
 
 test("app sin sesión: no compra; pide iniciar sesión (ES y EN)", async () => {
   for (const [storage, msg, label] of [
-    [ES, "Inicia sesión o crea una cuenta (arriba, en Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.", "Mensual US$ 2,99 al mes Suscribirme"],
-    [EN, "Sign in or create an account (above, in Account) to subscribe. That way your Premium is kept even if you change phones.", "Monthly US$ 2,99 per month Subscribe"],
+    [ES, "Inicia sesión o crea una cuenta (en Más → Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.", "Mensual US$ 2,99 al mes Suscribirme"],
+    [EN, "Sign in or create an account (in More → Account) to subscribe. That way your Premium is kept even if you change phones.", "Monthly US$ 2,99 per month Subscribe"],
   ]) {
     const b = bridge();
     const h = load({ beforeParse: b.install, storage });

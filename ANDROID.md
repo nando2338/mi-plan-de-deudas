@@ -77,7 +77,7 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 1. En GitHub → **Actions → Android →** la última ejecución en verde → **Artifacts → `solvipath-debug-apk`** (se descarga un `.zip`; descomprímelo para sacar `app-debug.apk`).
 2. Pasa el `.apk` al celular (descargándolo directo desde el celular con GitHub, o por cable/Drive).
 3. Ábrelo desde **Archivos**. Android pedirá **permitir instalar apps de esta fuente** (Ajustes → «Instalar apps desconocidas» para el navegador o Archivos): acéptalo solo para esta instalación.
-4. Abre **SolviPath**. Para probar los avisos: **Más → Avisos de pago en este teléfono → Activar avisos** (ahí aparece el permiso de notificaciones).
+4. Abre **SolviPath**. Para probar los avisos: **Más → Avisos de pago → Recibir avisos de pago** (ahí aparece el permiso de notificaciones).
 5. Para quitar la app de prueba: mantén pulsado el ícono → Desinstalar. El APK de depuración no sirve para Google Play.
 
 ## Decisiones técnicas

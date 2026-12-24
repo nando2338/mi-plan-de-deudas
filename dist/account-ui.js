@@ -896,12 +896,7 @@
     if (!menu.hidden && !headerBox.contains(e.target)) closeMenu(false);
   });
   function goToAccount() {
-    if (window.MPDDNavigate) window.MPDDNavigate("more");
-    const a = document.getElementById("account-title");
-    if (!a) return;
-    if (a.scrollIntoView) a.scrollIntoView({ block: "start" });
-    a.setAttribute("tabindex", "-1");
-    if (a.focus) a.focus();
+    if (window.MPDDSettings) window.MPDDSettings.open("cuenta");
   }
   // Header button and Más → Cuenta, after the "had an account" mark changes.
   function renderEntry() {

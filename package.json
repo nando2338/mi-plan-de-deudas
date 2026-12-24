@@ -1,6 +1,6 @@
 {
   "name": "solvipath",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "private": true,
   "description": "SolviPath: web estática (dist/) y empaquetado Android con Capacitor",
   "scripts": {

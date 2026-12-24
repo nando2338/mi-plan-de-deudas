@@ -13,9 +13,15 @@ html.native-app body{padding-bottom:var(--sab)}
 html.native-app .update-banner{display:none}
 html.native-app #installApp,html.native-app #installHelp{display:none!important}
 .native-reminders{margin:8px 0 18px}
-.native-reminders .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
-.native-reminders .row label{font-weight:700}
-.native-reminders select,.native-reminders input[type=time]{min-height:44px;border:1px solid var(--line,#e1e8e1);border-radius:10px;padding:0 10px;background:#fff}
+.native-reminders .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px;font-weight:700}
+.native-reminders [role=switch]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:54px;height:32px;margin:0;border-radius:999px;background:#7f8f89;cursor:pointer;transition:background .15s}
+.native-reminders [role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.native-reminders [role=switch]:checked{background:#176849}.native-reminders [role=switch]:checked::after{transform:translateX(22px)}
+.native-reminders [role=switch]:focus-visible{outline:3px solid #146a55;outline-offset:2px}
+.native-options>label,.native-options>div:not(.switch){display:block;margin:14px 0 6px;font-weight:700}
+.native-options input[type=time]{width:100%}.native-options .switch button{flex:1;min-height:44px;font-size:15px}
+@media(prefers-reduced-motion:reduce){.native-reminders [role=switch],.native-reminders [role=switch]::after{transition:none}}
+.native-reminders input[type=time]{min-height:44px;border:1px solid var(--line,#e1e8e1);border-radius:10px;padding:0 10px;background:#fff}
 .native-reminders .status{margin:8px 0 0;color:var(--muted,#657875)}
 /* iPhone: sin «Instala nuestra aplicación» y campos de 16 px para que iOS no acerque la pantalla al escribir. */
 html.native-ios .native-install{display:none!important}
@@ -24,8 +30,6 @@ html.native-ios input,html.native-ios select,html.native-ios textarea{font-size:
 html.native-ios body::before{content:"";position:fixed;z-index:48;top:0;left:0;right:0;height:var(--sat);background:#0b1f1d}
 html.native-ios .bottom-nav{background:#fafcf9}
 html.native-ios .bottom-nav-inner{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
-html.native-ios .native-reminders .row button{min-height:44px;padding:0 16px;border-radius:10px;font-size:14px;font-weight:700}
-html.native-ios .native-reminders .row button:not(.ghost){border:0;background:#146a55;color:#fff}
 html.native-ios .stats{grid-template-columns:1fr 1fr}
 html.native-ios .language-control{opacity:.85}
 html.native-ios .language-control select{color-scheme:dark}
