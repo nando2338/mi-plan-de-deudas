@@ -1,5 +1,6 @@
 // Deja la ficha de App Store Connect como dice el repositorio (no envía nada a revisión):
 //  - capturas de ios/tienda/<idioma>/ y descripción de ios/tienda-textos/<idioma>.txt en la versión en preparación;
+//  - número de versión de dist/app-version.js, su compilación más reciente ya procesada y la nota de Premium al revisor;
 //  - texto de los tres planes de Premium y su captura de revisión (ios/revision/premium.png).
 // Reemplaza las capturas que hubiera del mismo tamaño. Usa los Secrets APPSTORE_* de IOS.md.
 import { createHash, sign } from "node:crypto";
@@ -48,7 +49,25 @@ const relacion = (nombre, type, id) => ({ [nombre]: { data: { type, id } } });
 const versiones = await api("GET", `apps/${APP_ID}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,REJECTED,DEVELOPER_REJECTED,METADATA_REJECTED`);
 if (versiones.length !== 1) throw new Error(`Se esperaba 1 versión en preparación y hay ${versiones.length}`);
 console.log("Versión", versiones[0].attributes.versionString);
-const textos = await api("GET", `appStoreVersions/${versiones[0].id}/appStoreVersionLocalizations`);
+const idVersion = versiones[0].id;
+const numero = readFileSync(new URL("../../dist/app-version.js", import.meta.url), "utf8").match(/VERSION='([\d.]+)'/)[1];
+if (versiones[0].attributes.versionString !== numero) {
+  await api("PATCH", `appStoreVersions/${idVersion}`, { type: "appStoreVersions", id: idVersion, attributes: { versionString: numero } });
+  console.log("Versión cambiada a", numero);
+}
+const [compilacion] = await api("GET", `builds?filter[app]=${APP_ID}&filter[preReleaseVersion.version]=${numero}&filter[processingState]=VALID&sort=-uploadedDate&limit=1`);
+if (compilacion) {
+  await api("PATCH", `appStoreVersions/${idVersion}/relationships/build`, { type: "builds", id: compilacion.id });
+  console.log("Compilación", compilacion.attributes.version);
+} else console.log("AVISO: no hay compilación procesada de", numero);
+const revisor = await api("GET", `appStoreVersions/${idVersion}/appStoreReviewDetail`);
+const NOTA = "Premium is in More > Membership, with monthly, 6-month and yearly plans. It removes ads and unlocks the avalanche and snowball payoff methods (their results and building a payment plan with them). Debts, reminders, calendar, charts, free monthly money and minimum payments are free.";
+const notas = (revisor?.attributes.notes ?? "").replace(/Premium (\(solvipath_premium\) )?is in More > Membership[\s\S]*$/, NOTA);
+if (notas.includes(NOTA)) {
+  await api("PATCH", `appStoreReviewDetails/${revisor.id}`, { type: "appStoreReviewDetails", id: revisor.id, attributes: { notes: notas } });
+  console.log("Notas del revisor al día");
+} else console.log("AVISO: las notas del revisor no tienen el párrafo de Premium");
+const textos = await api("GET", `appStoreVersions/${idVersion}/appStoreVersionLocalizations`);
 
 for (const idioma of readdirSync(CARPETA)) {
   const texto = textos.find((t) => t.attributes.locale === idioma);
