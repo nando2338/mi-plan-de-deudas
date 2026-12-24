@@ -61,7 +61,10 @@ Deno.serve(async (req) => {
   if (userError || !userData?.user) return json({ error: "unauthorized" }, 401);
   const uid = userData.user.id;
 
+  // Mientras la app no esté publicada, el servidor de producción de Apple responde 401 aunque la clave sea correcta:
+  // se prueba también sandbox (TestFlight) y el error solo cuenta si ninguno conoce la transacción.
   let resp: Record<string, unknown> | null = null;
+  let fallo = 0;
   try {
     const headers = { Authorization: "Bearer " + (await appleToken()) };
     for (const host of HOSTS) {
@@ -72,14 +75,16 @@ Deno.serve(async (req) => {
       }
       const err = await r.json().catch(() => ({}));
       if (r.status !== 404 || err?.errorCode !== 4040010) {
-        console.error("verificar-compra-apple: apple", r.status, err?.errorCode);
-        return json({ error: "apple_" + r.status }, 502);
+        console.error("verificar-compra-apple: apple", host, r.status, err?.errorCode);
+        if (r.status !== 401) return json({ error: "apple_" + r.status }, 502);
+        fallo = r.status;
       }
     }
   } catch (e) {
     console.error("verificar-compra-apple:", String((e as Error)?.message || e));
     return json({ error: "apple" }, 502);
   }
+  if (!resp && fallo) return json({ error: "apple_" + fallo }, 502);
   if (!resp) return json({ premium: false, reason: "not_found" });
 
   const ev = evaluar(resp, PRODUCTS, BUNDLE, uid);
