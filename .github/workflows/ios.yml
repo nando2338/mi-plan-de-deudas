@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ inputs.subir && 'subir' || inputs.capturas && 'capturas' || 'simulador' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
