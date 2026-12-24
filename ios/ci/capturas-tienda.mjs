@@ -1,0 +1,83 @@
+// Sube las capturas de ios/tienda/<idioma>/ a la versión en preparación de App Store Connect.
+// Reemplaza las que hubiera del mismo tamaño. Usa los Secrets APPSTORE_* de IOS.md.
+import { createHash, sign } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const APP_ID = "6851428265";
+const TIPO = "APP_IPHONE_67"; // Apple agrupa aquí las de 6,9" (1320 x 2868)
+const CARPETA = new URL("../tienda", import.meta.url).pathname;
+const { APPSTORE_KEY_P8, APPSTORE_KEY_ID, APPSTORE_ISSUER_ID } = process.env;
+
+const b64 = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
+function token() {
+  const ahora = Math.floor(Date.now() / 1000);
+  const datos = `${b64({ alg: "ES256", kid: APPSTORE_KEY_ID, typ: "JWT" })}.${b64({
+    iss: APPSTORE_ISSUER_ID, iat: ahora, exp: ahora + 600, aud: "appstoreconnect-v1",
+  })}`;
+  const firma = sign("sha256", Buffer.from(datos), { key: APPSTORE_KEY_P8, dsaEncoding: "ieee-p1363" });
+  return `${datos}.${firma.toString("base64url")}`;
+}
+
+async function api(metodo, ruta, cuerpo) {
+  const r = await fetch(`https://api.appstoreconnect.apple.com/v1/${ruta}`, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${token()}`, "Content-Type": "application/json" },
+    body: cuerpo && JSON.stringify({ data: cuerpo }),
+  });
+  const texto = await r.text();
+  if (!r.ok) throw new Error(`${metodo} ${ruta}: ${r.status} ${texto}`);
+  return texto ? JSON.parse(texto).data : null;
+}
+const relacion = (nombre, type, id) => ({ [nombre]: { data: { type, id } } });
+
+const versiones = await api("GET", `apps/${APP_ID}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,REJECTED,DEVELOPER_REJECTED,METADATA_REJECTED`);
+if (versiones.length !== 1) throw new Error(`Se esperaba 1 versión en preparación y hay ${versiones.length}`);
+console.log("Versión", versiones[0].attributes.versionString);
+const textos = await api("GET", `appStoreVersions/${versiones[0].id}/appStoreVersionLocalizations`);
+
+for (const idioma of readdirSync(CARPETA)) {
+  const texto = textos.find((t) => t.attributes.locale === idioma);
+  if (!texto) throw new Error(`Falta el idioma ${idioma} en la ficha`);
+  const grupos = await api("GET", `appStoreVersionLocalizations/${texto.id}/appScreenshotSets`);
+  const grupo = grupos.find((g) => g.attributes.screenshotDisplayType === TIPO) ?? await api("POST", "appScreenshotSets", {
+    type: "appScreenshotSets",
+    attributes: { screenshotDisplayType: TIPO },
+    relationships: relacion("appStoreVersionLocalization", "appStoreVersionLocalizations", texto.id),
+  });
+  for (const vieja of await api("GET", `appScreenshotSets/${grupo.id}/appScreenshots`)) await api("DELETE", `appScreenshots/${vieja.id}`);
+
+  const ids = [];
+  for (const nombre of readdirSync(join(CARPETA, idioma)).sort()) {
+    const archivo = readFileSync(join(CARPETA, idioma, nombre));
+    const captura = await api("POST", "appScreenshots", {
+      type: "appScreenshots",
+      attributes: { fileName: nombre, fileSize: archivo.length },
+      relationships: relacion("appScreenshotSet", "appScreenshotSets", grupo.id),
+    });
+    for (const o of captura.attributes.uploadOperations) {
+      const r = await fetch(o.url, {
+        method: o.method,
+        headers: Object.fromEntries(o.requestHeaders.map((h) => [h.name, h.value])),
+        body: archivo.subarray(o.offset, o.offset + o.length),
+      });
+      if (!r.ok) throw new Error(`Subida de ${nombre}: ${r.status}`);
+    }
+    await api("PATCH", `appScreenshots/${captura.id}`, {
+      type: "appScreenshots",
+      id: captura.id,
+      attributes: { uploaded: true, sourceFileChecksum: createHash("md5").update(archivo).digest("hex") },
+    });
+    ids.push([captura.id, nombre]);
+  }
+  for (const [id, nombre] of ids) {
+    let estado;
+    for (let i = 0; i < 30; i++) {
+      estado = (await api("GET", `appScreenshots/${id}`)).attributes.assetDeliveryState;
+      if (estado.state === "COMPLETE" || estado.state === "FAILED") break;
+      await new Promise((ok) => setTimeout(ok, 5000));
+    }
+    if (estado.state !== "COMPLETE") throw new Error(`${idioma}/${nombre}: ${JSON.stringify(estado)}`);
+    console.log("Lista", idioma, nombre);
+  }
+}

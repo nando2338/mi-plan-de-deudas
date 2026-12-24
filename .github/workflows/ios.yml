@@ -10,6 +10,10 @@ on:
         description: "Subir a App Store Connect (TestFlight)"
         type: boolean
         default: false
+      capturas:
+        description: "Subir las capturas de ios/tienda a la ficha"
+        type: boolean
+        default: false
   push:
     branches: [ios-app]
     paths:
@@ -29,6 +33,7 @@ concurrency:
 
 jobs:
   simulador:
+    if: ${{ !inputs.subir && !inputs.capturas }}
     runs-on: macos-26-intel # las Mac arm64 de GitHub pasan horas sin cupo; para el simulador da igual
     timeout-minutes: 75
     permissions:
@@ -77,8 +82,7 @@ jobs:
 
   app-store:
     if: github.event_name == 'workflow_dispatch' && inputs.subir
-    needs: simulador
-    runs-on: macos-26
+    runs-on: macos-26-intel # no espera al simulador: subir solo un commit que ya pasó esa prueba
     timeout-minutes: 60
     env:
       APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
@@ -109,8 +113,9 @@ jobs:
           trap 'rm -f "$KEY"' EXIT
           printf '%s' "$APPSTORE_KEY_P8" > "$KEY"
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$APPSTORE_KEY_ID" -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID")
+          # Se archiva sin firma y se firma al exportar: firmar el archivo pediría un perfil de desarrollo, que exige un iPhone registrado.
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" "${AUTH[@]}" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" CODE_SIGNING_ALLOWED=NO \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
           cat > "$RUNNER_TEMP/export.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -118,8 +123,25 @@ jobs:
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
           </dict></plist>
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
+
+  capturas-tienda:
+    if: github.event_name == 'workflow_dispatch' && inputs.capturas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node ios/ci/capturas-tienda.mjs
+        env:
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}

@@ -16,7 +16,7 @@ Lo que cambia respecto a Android está en `dist/native.js`, `dist/premium.js` y 
 
 GitHub → **Actions → iPhone**. En cada cambio de la rama `ios-app` compila, abre la app en un iPhone simulado con datos de ejemplo y guarda las capturas en el artefacto y en la rama `capturas-iphone` (se reemplaza en cada ejecución; no unirla). `ios/ci/smoke.js` solo se agrega a esa versión de prueba.
 
-Para subir a TestFlight: **Run workflow** con «Subir a App Store Connect» marcado. Necesita los Secrets del paso 3.
+Para subir a TestFlight: **Run workflow** con «Subir a App Store Connect» marcado. No repite la prueba del simulador: hacerlo solo con un commit que ya la pasó. Con «Subir las capturas» marcado, reemplaza las capturas de la ficha por las de `ios/tienda/`. Necesita los Secrets del paso 3.
 
 ## Pasos a cargo de la persona
 
