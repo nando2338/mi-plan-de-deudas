@@ -10,6 +10,9 @@ on:
         description: "Subir a App Store Connect (TestFlight)"
         type: boolean
         default: false
+      prueba:
+        description: "Solo pasar a la rama las capturas de esta ejecución (id)"
+        type: string
       capturas:
         description: "Subir las capturas de ios/tienda a la ficha"
         type: boolean
@@ -28,16 +31,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}-${{ inputs.subir && 'subir' || inputs.capturas && 'capturas' || 'simulador' }}
+  group: ios-${{ github.ref }}-${{ inputs.subir && 'subir' || inputs.capturas && 'capturas' || inputs.prueba && 'rama' || 'simulador' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   simulador:
-    if: ${{ !inputs.subir && !inputs.capturas }}
+    if: ${{ !inputs.subir && !inputs.capturas && !inputs.prueba }}
     runs-on: macos-26-intel # las Mac arm64 de GitHub pasan horas sin cupo; para el simulador da igual
     timeout-minutes: 75
     permissions:
-      contents: write # solo para la rama «capturas-iphone»
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,8 +70,24 @@ jobs:
         with:
           name: capturas-iphone
           path: capturas
+
+  # Va aparte y en Linux: el push desde la Mac se quedaba colgado. Datos de ejemplo; un solo commit que se reemplaza.
+  rama-capturas:
+    needs: simulador
+    if: ${{ always() && !inputs.subir && !inputs.capturas }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # solo para la rama «capturas-iphone»
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: capturas-iphone
+          path: capturas
+          run-id: ${{ inputs.prueba || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Dejar las capturas en la rama «capturas-iphone»
-        if: always() # datos de ejemplo del simulador; un solo commit que se reemplaza en cada ejecución
         run: |
           cd capturas
           git init -q -b capturas-iphone
