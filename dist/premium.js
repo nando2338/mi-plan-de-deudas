@@ -7,8 +7,8 @@
    - Al abrir la app con sesión (y en «Restaurar compra») se vuelven a enviar las suscripciones activas del
      teléfono, así las renovaciones mensuales extienden la fecha de Premium.
    - Con Premium: «Administrar suscripción» abre la página de suscripciones de Google Play (cancelar, cambiar pago).
-   - Premium incluye: sin anuncios y usar el método bola de nieve en «Tu plan de pagos». La comparación de métodos
-     y la vista previa siguen siendo gratis; un plan que ya estaba guardado con bola de nieve se respeta.
+   - Premium incluye: sin anuncios y el método bola de nieve completo (resultados en Métodos y uso en «Tu plan de
+     pagos»; decisión de nando del 23/12/2026). Avalancha sigue gratis; un plan que ya estaba guardado con bola de nieve se respeta.
      plan-ui.js y metodos.js preguntan MPDDPremium.snowballLocked() y muestran MPDDPremium.offer().
    - iPhone: el mismo producto se vende con la App Store (StoreKit). La compra lleva el id del usuario como
      appAccountToken y la Edge Function "verificar-compra-apple" pregunta el estado a Apple (ver IOS.md).
@@ -450,8 +450,8 @@
 
   /* ---------- bola de nieve solo con Premium ---------- */
   const SNOW = {
-    es: { locked: "Usar el método bola de nieve en tu plan es parte de Premium, junto con quitar los anuncios.", see: "Ver Premium" },
-    en: { locked: "Using the snowball method in your plan is part of Premium, along with removing ads.", see: "See Premium" },
+    es: { locked: "El método bola de nieve es parte de Premium, junto con quitar los anuncios.", see: "Ver Premium" },
+    en: { locked: "The snowball method is part of Premium, along with removing ads.", see: "See Premium" },
   };
   function snowballLocked(savedMethod) {
     if (!isNative) return false; // en la web Premium no se vende: la bola de nieve sigue gratis

@@ -1177,6 +1177,9 @@
     nextButton(foot, T.next, () => go(5));
   }
   function step5(body, foot, d) {
+    // 3.2.4: sin Premium tampoco se muestran los resultados de bola de nieve.
+    const locked = snowballLocked();
+    if (locked) d.method = "avalanche";
     let r;
     try {
       r = compute(d);
@@ -1189,12 +1192,21 @@
     const status = el("p", "label pw-status");
     status.setAttribute("role", "status");
     body.append(status);
-    foot.append(
-      btn(d.method === "snowball" ? T.tryAvalanche : T.trySnowball, "ghost", () => {
-        d.method = d.method === "snowball" ? "avalanche" : "snowball";
-        renderStep();
-      }),
-    );
+    const other = btn(d.method === "snowball" ? T.tryAvalanche : T.trySnowball, "ghost", () => {
+      if (locked && window.MPDDPremium) {
+        status.replaceChildren(window.MPDDPremium.offer(() => closeWizard()));
+        status.scrollIntoView && status.scrollIntoView({ block: "center" });
+        return;
+      }
+      d.method = d.method === "snowball" ? "avalanche" : "snowball";
+      renderStep();
+    });
+    if (locked) {
+      const tag = el("span", "premium-tag", "\u{1F512} Premium");
+      tag.dataset.localizedOutput = "true";
+      other.append(" ", tag);
+    }
+    foot.append(other);
     const startBtn = nextButton(foot, T.startPlan, async () => {
       if (!r.hasDebts) {
         status.textContent = T.noDebtsPlan;
@@ -1209,7 +1221,7 @@
         }));
         return;
       }
-      // 3.2: guardar el plan con bola de nieve es parte de Premium (la vista previa es gratis).
+      // 3.2: el plan con bola de nieve es parte de Premium (por si la membresía venció con el asistente abierto).
       if (d.method === "snowball" && snowballLocked()) {
         if (window.MPDDPremium) status.replaceChildren(window.MPDDPremium.offer(() => closeWizard()));
         return;

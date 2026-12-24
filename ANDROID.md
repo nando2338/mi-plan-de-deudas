@@ -86,7 +86,7 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 - **Avisos con la app cerrada**: se programan en el teléfono hasta 60 avisos de los próximos 45 días y se reprograman al abrir la app, al cambiar deudas/pagos/gastos o los ajustes. Si no abres la app en más de ~45 días, se acaban.
 - **Sin service worker** dentro de la app (Capacitor ya sirve los archivos locales). Las actualizaciones llegan al publicar una versión nueva de la app.
 - `android:allowBackup="false"`: los datos y la sesión no se copian a copias de seguridad de Google.
-- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.2.
+- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.4.
 - En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. Premium se compra solo dentro de la app de Android, con Google Play Billing (desde la 3.2).
 
 ## Anuncios (AdMob, desde la 3.1)

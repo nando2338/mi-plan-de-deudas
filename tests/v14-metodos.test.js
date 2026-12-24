@@ -162,12 +162,17 @@ test("Métodos: la barra de pago extra actualiza las tarjetas al instante", asyn
   assert.equal(sl.getAttribute("aria-valuetext"), "US$50.00 USD");
   // The motivation question picks the method the slider sentence and the button talk about.
   h.doc.querySelector('input[name="met-motive"][value="fast"]').click();
-  assert.match(h.doc.querySelector(".met-more-text").textContent, /^Bola de nieve: Pagando/);
+  // 3.2.4: sin Premium no se muestra ninguna cifra de bola de nieve.
+  assert.match(h.doc.querySelector(".met-more-text").textContent, /^Avalancha: Pagando/);
+  assert.equal(cardOf(h, "snowball").querySelector(".met-interest"), null);
+  assert.match(cardOf(h, "snowball").textContent, /El método bola de nieve es parte de Premium.*Ver Premium/);
+  assert.equal(root(h).querySelector('.met-tl[data-method="snowball"]'), null);
+  assert.equal(h.doc.querySelector(".met-summary").textContent, "");
   assert.match(text(h), /Te recomendamos bola de nieve/);
   assert.ok(cardOf(h, "snowball").classList.contains("recommended"));
   // 3.2: sin Premium, el botón de bola de nieve lleva la marca «Premium».
-  assert.equal(root(h).querySelector(".met-final button").textContent, "Usar bola de nieve en mi plan Premium");
-  assert.equal(root(h).querySelector(".met-final button .premium-tag").textContent, "Premium");
+  assert.equal(root(h).querySelector(".met-final button").textContent, "Usar bola de nieve en mi plan \u{1F512} Premium");
+  assert.equal(root(h).querySelector(".met-final button .premium-tag").textContent, "\u{1F512} Premium");
   h.doc.querySelector('input[name="met-motive"][value="cheap"]').click();
   assert.match(text(h), /Te recomendamos avalancha/);
   assert.equal(root(h).querySelector(".met-final button.save").textContent, "Usar avalancha en mi plan");
@@ -210,10 +215,10 @@ test("Métodos: 'Usar en mi plan' cambia el método del plan guardado; sin sesi�
   // No session (so no Premium): avalanche still opens the assistant; snowball shows the Premium offer.
   const n = load({ beforeParse: APP, storage: Object.assign({}, ES, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await openMethods(n);
-  clickText(n, "#metodos-root", "Usar bola de nieve en mi plan Premium");
+  clickText(n, "#metodos-root", "Usar bola de nieve en mi plan \u{1F512} Premium");
   await waitFor(() => root(n).querySelector(".premium-offer"), { label: "oferta Premium" });
   assert.equal(n.doc.querySelector(".plan-wizard"), null);
-  assert.match(root(n).querySelector(".premium-offer").textContent, /Usar el método bola de nieve en tu plan es parte de Premium, junto con quitar los anuncios\. Ver Premium/);
+  assert.match(root(n).querySelector(".premium-offer").textContent, /El método bola de nieve es parte de Premium, junto con quitar los anuncios\. Ver Premium/);
   assert.deepEqual(JSON.parse(JSON.stringify(await n.win.MPDDPlan.setMethod("snowball"))), { ok: false, error: "premium" });
   clickText(n, "#metodos-root", "Usar avalancha en mi plan");
   assert.ok(n.doc.querySelector(".plan-wizard"));
@@ -221,9 +226,9 @@ test("Métodos: 'Usar en mi plan' cambia el método del plan guardado; sin sesi�
   assert.equal(r.ok, false);
 });
 
-test("3.2: en el asistente la vista previa de bola de nieve es gratis, pero guardarla pide Premium; un plan ya guardado con bola de nieve se respeta", async () => {
+test("3.2.4: en el asistente la bola de nieve pide Premium desde la vista previa; un plan ya guardado con bola de nieve se respeta", async () => {
   const store = [debt("s", "Pequeña", { balance: 500, rate: 10, minPayment: 25, due: "20" }), debt("b", "Cara", { balance: 3000, rate: 30, minPayment: 90, due: "25" })];
-  // Sin Premium, plan guardado con avalancha: probar bola de nieve y tocar «Empezar mi plan» muestra la oferta.
+  // Sin Premium, plan guardado con avalancha: tocar bola de nieve muestra la oferta.
   const server = new FakeServer();
   const uid = server.addUser("a@ejemplo.test", "x12345678");
   server.plans.set(uid, planRow(uid));
@@ -231,9 +236,8 @@ test("3.2: en el asistente la vista previa de bola de nieve es gratis, pero guar
   await waitFor(() => h.win.MPDDPlan.current(), { label: "plan cargado" });
   h.win.MPDDPlan.open();
   for (let i = 0; i < 6 && !/Empezar mi plan/.test(h.doc.querySelector(".plan-wizard").textContent); i++) clickText(h, ".plan-wizard", "Siguiente");
-  clickText(h, ".plan-wizard", "Probar método bola de nieve");
-  assert.match(h.doc.querySelector(".pw-body").textContent, /Método bola de nieve/, "vista previa gratis");
-  clickText(h, ".plan-wizard", "Empezar mi plan");
+  clickText(h, ".plan-wizard", "Probar método bola de nieve \u{1F512} Premium");
+  assert.doesNotMatch(h.doc.querySelector(".pw-body").textContent, /Método bola de nieve: primero/, "sin vista previa");
   await waitFor(() => h.doc.querySelector(".pw-status .premium-offer"), { label: "oferta" });
   await sleep(80);
   assert.equal(server.plans.get(uid).method, "avalanche", "no se guardó");

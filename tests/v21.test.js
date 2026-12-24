@@ -169,8 +169,8 @@ test("Premium desde la cuenta: lee su fila, apaga los anuncios y la quita al cer
 // 3.2: en la web ya no hay botón deshabilitado «Próximamente»: Premium se compra en la app de Android (ver v32.test.js).
 test("Más → Membresía: «Plan gratuito» y, en la web, aviso de que Premium se compra en la app de Android (ES y EN)", async () => {
   for (const [storage, t] of [
-    [ES, { h: "Membresía", plan: "Plan gratuito", web: "Premium se compra dentro de la app de Android (Google Play). Si ya lo tienes, inicia sesión con la misma cuenta.", note: "Con Premium usas SolviPath sin anuncios y puedes armar tu plan con el método bola de nieve." }],
-    [EN, { h: "Membership", plan: "Free plan", web: "Premium is purchased inside the Android app (Google Play). If you already have it, sign in with the same account.", note: "With Premium you use SolviPath without ads and can build your plan with the snowball method." }],
+    [ES, { h: "Membresía", plan: "Plan gratuito", web: "Premium se compra dentro de la app de Android (Google Play). Si ya lo tienes, inicia sesión con la misma cuenta.", note: "Con Premium usas SolviPath sin anuncios y desbloqueas el método bola de nieve." }],
+    [EN, { h: "Membership", plan: "Free plan", web: "Premium is purchased inside the Android app (Google Play). If you already have it, sign in with the same account.", note: "With Premium you use SolviPath without ads and unlock the snowball method." }],
   ]) {
     const h = await app({ storage, debts: null });
     const box = h.doc.getElementById("membership-section");

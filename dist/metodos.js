@@ -302,6 +302,24 @@
     const d = m.debts.find((x) => x.id === id);
     return d ? d.name : "";
   };
+  /* 3.2.4: en la app, todo lo de bola de nieve (resultados y uso en el plan) es parte de Premium.
+     Un plan ya guardado con bola de nieve se respeta. En la web, donde Premium no se vende, sigue gratis. */
+  function snowLocked(m) {
+    const cap = window.Capacitor;
+    if (!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform())) return false;
+    if (window.MPDDMembership && window.MPDDMembership.isPremium()) return false;
+    return !(m.plan && m.plan.method === "snowball");
+  }
+  const premiumTag = () => raw("span", "\u{1F512} Premium", "premium-tag");
+  function lockedCard(recommended) {
+    const c = el("article", "met-card met-locked" + (recommended ? " recommended" : ""));
+    c.dataset.method = "snowball";
+    const h = el("h3", "", T.snowball);
+    c.append(h, premiumTag(), el("p", "label", T.snowballHow));
+    if (recommended) c.append(el("span", "plan-chip", T.recommended));
+    if (window.MPDDPremium) c.append(window.MPDDPremium.offer());
+    return c;
+  }
   const approxPill = () => el("span", "pill met-approx", T.approx);
 
   /* ---------------- rendering ---------------- */
@@ -468,17 +486,22 @@
     const res = run(m, state.extra);
     const base = state.extra > 0 ? run(m, 0) : res;
     const chosen = chosenMethod(m);
+    const locked = snowLocked(m);
+    const shown = locked ? "avalanche" : chosen; // sin Premium las cifras son siempre las de avalancha
     const unit = m.cur === "COP" ? 1 : 0.01;
     // Cards.
-    parts.cards.replaceChildren(card(m, "snowball", res.snowball, state.motive === "fast"), card(m, "avalanche", res.avalanche, state.motive === "cheap"));
+    const avaCard = card(m, "avalanche", res.avalanche, state.motive === "cheap");
+    if (locked) parts.cards.replaceChildren(avaCard, lockedCard(state.motive === "fast"));
+    else parts.cards.replaceChildren(card(m, "snowball", res.snowball, state.motive === "fast"), avaCard);
     // Summary.
-    parts.summary.replaceChildren(...summaryLines(m, res, unit));
+    parts.summary.hidden = locked;
+    parts.summary.replaceChildren(...(locked ? [] : summaryLines(m, res, unit)));
     // Slider.
     parts.val.textContent = "+ " + fmt(state.extra, m.cur);
     parts.sl.setAttribute("aria-valuetext", fmt(state.extra, m.cur));
-    parts.moreText.replaceChildren(...moreLine(m, base[chosen], res[chosen], chosen, unit));
+    parts.moreText.replaceChildren(...moreLine(m, base[shown], res[shown], shown, unit));
     // Timeline.
-    parts.timeline.replaceChildren(el("h3", "", T.timeline), timelineFor(m, "snowball", res.snowball), timelineFor(m, "avalanche", res.avalanche));
+    parts.timeline.replaceChildren(el("h3", "", T.timeline), ...(locked ? [] : [timelineFor(m, "snowball", res.snowball)]), timelineFor(m, "avalanche", res.avalanche));
     // Recommendation and final buttons.
     parts.rec.replaceChildren();
     if (state.motive) parts.rec.append(el("span", "", state.motive === "fast" ? T.recSnow : T.recAva));
@@ -492,14 +515,7 @@
       }
       const b = btn(method === "snowball" ? T.useSnow : T.useAva, (recommended || !state.motive ? "save" : "ghost") + " met-use", () => useMethod(method, b));
       b.dataset.method = method;
-      // 3.2: marca «Premium» cuando usar bola de nieve en el plan requiere Premium.
-      const cap = window.Capacitor;
-      const inApp = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()); // en la web la bola de nieve es gratis
-      if (method === "snowball" && inApp && !(window.MPDDMembership && window.MPDDMembership.isPremium())) {
-        const tag = el("span", "premium-tag", "Premium");
-        tag.dataset.localizedOutput = "true";
-        b.append(" ", tag);
-      }
+      if (method === "snowball" && locked) b.append(" ", premiumTag());
       parts.final.append(b);
     }
     parts.status.textContent = state.status || "";
