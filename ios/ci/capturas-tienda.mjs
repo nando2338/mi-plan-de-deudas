@@ -1,5 +1,7 @@
-// Sube las capturas de ios/tienda/<idioma>/ a la versión en preparación de App Store Connect.
-// Reemplaza las que hubiera del mismo tamaño. Usa los Secrets APPSTORE_* de IOS.md.
+// Deja la ficha de App Store Connect como dice el repositorio (no envía nada a revisión):
+//  - capturas de ios/tienda/<idioma>/ y descripción de ios/tienda-textos/<idioma>.txt en la versión en preparación;
+//  - texto de los tres planes de Premium y su captura de revisión (ios/revision/premium.png).
+// Reemplaza las capturas que hubiera del mismo tamaño. Usa los Secrets APPSTORE_* de IOS.md.
 import { createHash, sign } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +31,18 @@ async function api(metodo, ruta, cuerpo) {
   if (!r.ok) throw new Error(`${metodo} ${ruta}: ${r.status} ${texto}`);
   return texto ? JSON.parse(texto).data : null;
 }
+const SUSCRIPCIONES = ["6851431871", "6851473112", "6851475104"]; // mensual, 6 meses y anual
+const TEXTO_PREMIUM = { "es-MX": "Sin anuncios + avalancha y bola de nieve", "en-US": "No ads + avalanche and snowball methods" }; // máximo 45
+async function subirPartes(operaciones, archivo, nombre) {
+  for (const o of operaciones) {
+    const r = await fetch(o.url, {
+      method: o.method,
+      headers: Object.fromEntries(o.requestHeaders.map((h) => [h.name, h.value])),
+      body: archivo.subarray(o.offset, o.offset + o.length),
+    });
+    if (!r.ok) throw new Error(`Subida de ${nombre}: ${r.status}`);
+  }
+}
 const relacion = (nombre, type, id) => ({ [nombre]: { data: { type, id } } });
 
 const versiones = await api("GET", `apps/${APP_ID}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,REJECTED,DEVELOPER_REJECTED,METADATA_REJECTED`);
@@ -39,6 +53,12 @@ const textos = await api("GET", `appStoreVersions/${versiones[0].id}/appStoreVer
 for (const idioma of readdirSync(CARPETA)) {
   const texto = textos.find((t) => t.attributes.locale === idioma);
   if (!texto) throw new Error(`Falta el idioma ${idioma} en la ficha`);
+  await api("PATCH", `appStoreVersionLocalizations/${texto.id}`, {
+    type: "appStoreVersionLocalizations",
+    id: texto.id,
+    attributes: { description: readFileSync(new URL(`../tienda-textos/${idioma}.txt`, import.meta.url), "utf8").trim() },
+  });
+  console.log("Descripción", idioma);
   const grupos = await api("GET", `appStoreVersionLocalizations/${texto.id}/appScreenshotSets`);
   const grupo = grupos.find((g) => g.attributes.screenshotDisplayType === TIPO) ?? await api("POST", "appScreenshotSets", {
     type: "appScreenshotSets",
@@ -55,14 +75,7 @@ for (const idioma of readdirSync(CARPETA)) {
       attributes: { fileName: nombre, fileSize: archivo.length },
       relationships: relacion("appScreenshotSet", "appScreenshotSets", grupo.id),
     });
-    for (const o of captura.attributes.uploadOperations) {
-      const r = await fetch(o.url, {
-        method: o.method,
-        headers: Object.fromEntries(o.requestHeaders.map((h) => [h.name, h.value])),
-        body: archivo.subarray(o.offset, o.offset + o.length),
-      });
-      if (!r.ok) throw new Error(`Subida de ${nombre}: ${r.status}`);
-    }
+    await subirPartes(captura.attributes.uploadOperations, archivo, nombre);
     await api("PATCH", `appScreenshots/${captura.id}`, {
       type: "appScreenshots",
       id: captura.id,
@@ -80,4 +93,30 @@ for (const idioma of readdirSync(CARPETA)) {
     if (estado.state !== "COMPLETE") throw new Error(`${idioma}/${nombre}: ${JSON.stringify(estado)}`);
     console.log("Lista", idioma, nombre);
   }
+}
+
+const revision = readFileSync(new URL("../revision/premium.png", import.meta.url));
+for (const id of SUSCRIPCIONES) {
+  for (const t of await api("GET", `subscriptions/${id}/subscriptionLocalizations`)) {
+    const description = TEXTO_PREMIUM[t.attributes.locale];
+    if (!description || t.attributes.description === description) continue;
+    await api("PATCH", `subscriptionLocalizations/${t.id}`, { type: "subscriptionLocalizations", id: t.id, attributes: { description } });
+  }
+  const vieja = await api("GET", `subscriptions/${id}/appStoreReviewScreenshot`).catch((e) => {
+    if (/: 404 /.test(e.message)) return null;
+    throw e;
+  });
+  if (vieja) await api("DELETE", `subscriptionAppStoreReviewScreenshots/${vieja.id}`);
+  const captura = await api("POST", "subscriptionAppStoreReviewScreenshots", {
+    type: "subscriptionAppStoreReviewScreenshots",
+    attributes: { fileName: "premium.png", fileSize: revision.length },
+    relationships: relacion("subscription", "subscriptions", id),
+  });
+  await subirPartes(captura.attributes.uploadOperations, revision, "premium.png");
+  await api("PATCH", `subscriptionAppStoreReviewScreenshots/${captura.id}`, {
+    type: "subscriptionAppStoreReviewScreenshots",
+    id: captura.id,
+    attributes: { uploaded: true, sourceFileChecksum: createHash("md5").update(revision).digest("hex") },
+  });
+  console.log("Plan", id, (await api("GET", `subscriptions/${id}`)).attributes.state);
 }

@@ -82,7 +82,7 @@ test("iPhone: Premium con textos de la App Store, enlaces legales y nada que men
   assert.match(h.doc.getElementById("premium-buy").textContent, /US\$ 2\.99 al mes/);
   assert.match(h.doc.getElementById("premium-box").textContent, /App Store/);
   assert.deepEqual([...h.doc.querySelectorAll(".premium-legal a")].map((a) => a.getAttribute("href")), ["/terminos.html", "/privacidad.html"]);
-  assert.equal(h.win.MPDDPremium.snowballLocked(null), true);
+  assert.equal(h.win.MPDDPremium.methodLocked("avalanche", null), true);
   const visible = [];
   const walk = (n) => {
     if (n.nodeType === 3) return void visible.push(n.data);
@@ -225,7 +225,7 @@ test("iPhone: se puede comprar y restaurar sin cuenta; si Apple ya no la da por 
   await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "premium" });
   assert.equal(b.calls.find((c) => c[0] === "purchase")[1].appAccountToken, undefined);
   assert.match(h.doc.getElementById("membership-plan").textContent, /^Premium hasta \d\d\/\d\d\/\d{4}$/);
-  assert.equal(h.win.MPDDPremium.snowballLocked(null), false);
+  assert.equal(h.win.MPDDPremium.methodLocked("avalanche", null), false);
   b.entitlements = [];
   await h.win.MPDDPremium.syncPurchases();
   assert.equal(h.win.MPDDMembership.isPremium(), false);

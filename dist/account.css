@@ -96,6 +96,7 @@ header .top .private{order:3;flex:0 0 100%}
 .premium-plan-cta{flex:none;padding:10px 14px;border-radius:9px;background:#176849;color:#fff;font-size:14px;font-weight:700}
 #premium-restore,#premium-manage,#premium-retry,#premium-box .membership-row #premium-buy{min-height:44px;padding:10px 15px;border:1px solid #cfdcd2;border-radius:9px;background:#fff;color:#176849;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .premium-legal a{color:#176849}
-/* 3.2.4: bola de nieve con candado en Métodos */
-.met-card.met-locked{background:#f7f8f3;border-style:dashed}.met-locked .premium-offer{display:flex;flex-direction:column;align-items:flex-start;gap:10px}.met-locked .premium-see{margin:0!important}.met-locked .premium-tag{margin-bottom:6px}
-.pw-status .premium-see{display:block;margin-top:10px;border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;min-height:44px}
+/* 3.2.4: métodos con candado en Métodos y en el plan */
+.met-card.met-locked{background:#f7f8f3;border-style:dashed}.met-locked .premium-offer,.met-offer .premium-offer,.plan-premium-note .premium-offer{display:flex;flex-direction:column;align-items:flex-start;gap:10px}.met-locked .premium-see,.met-offer .premium-see,.plan-premium-note .premium-see{margin:0!important}.met-locked .premium-tag{margin-bottom:6px}
+.pw-status .premium-see,.plan-premium-note .premium-see{display:block;margin-top:10px;border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;min-height:44px}
+.met-offer{margin:0 0 18px}.plan-premium-note{margin-top:14px}.plan-premium-note .premium-tag{display:inline-block;margin-bottom:8px}

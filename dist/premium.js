@@ -7,9 +7,10 @@
    - Al abrir la app con sesión (y en «Restaurar compra») se vuelven a enviar las suscripciones activas del
      teléfono, así las renovaciones mensuales extienden la fecha de Premium.
    - Con Premium: «Administrar suscripción» abre la página de suscripciones de Google Play (cancelar, cambiar pago).
-   - Premium incluye: sin anuncios y el método bola de nieve completo (resultados en Métodos y uso en «Tu plan de
-     pagos»; decisión de nando del 23/12/2026). Avalancha sigue gratis; un plan que ya estaba guardado con bola de nieve se respeta.
-     plan-ui.js y metodos.js preguntan MPDDPremium.snowballLocked() y muestran MPDDPremium.offer().
+   - Premium incluye: sin anuncios y los métodos avalancha y bola de nieve, es decir, sus resultados en Métodos y armar
+     o guardar el plan de pagos con ellos (decisión de nando del 23/12/2026). Un plan que ya estaba guardado se respeta:
+     su método sigue abierto y el otro pide Premium.
+     plan-ui.js y metodos.js preguntan MPDDPremium.methodLocked() y muestran MPDDPremium.offer().
    - iPhone: el mismo producto se vende con la App Store (StoreKit). La compra lleva el id del usuario como
      appAccountToken y la Edge Function "verificar-compra-apple" pregunta el estado a Apple (ver IOS.md).
      Apple no permite exigir una cuenta para comprar: sin sesión, Premium vale en los iPhone de esa cuenta de Apple.
@@ -448,15 +449,15 @@
     }
   }
 
-  /* ---------- bola de nieve solo con Premium ---------- */
-  const SNOW = {
-    es: { locked: "El método bola de nieve es parte de Premium, junto con quitar los anuncios.", see: "Ver Premium" },
-    en: { locked: "The snowball method is part of Premium, along with removing ads.", see: "See Premium" },
+  /* ---------- métodos de pago solo con Premium ---------- */
+  const METHODS = {
+    es: { locked: "Los métodos avalancha y bola de nieve son parte de Premium, junto con quitar los anuncios.", see: "Ver Premium" },
+    en: { locked: "The avalanche and snowball methods are part of Premium, along with removing ads.", see: "See Premium" },
   };
-  function snowballLocked(savedMethod) {
-    if (!isNative) return false; // en la web Premium no se vende: la bola de nieve sigue gratis
+  function methodLocked(method, savedMethod) {
+    if (!isNative) return false; // en la web Premium no se vende: los métodos siguen gratis
     if (isPremium()) return false;
-    return savedMethod !== "snowball"; // un plan que ya estaba guardado con bola de nieve se respeta
+    return method !== savedMethod; // el método de un plan ya guardado se respeta
   }
   function showMembership() {
     if (window.MPDDSettings) window.MPDDSettings.open("premium");
@@ -467,11 +468,11 @@
     wrap.className = "premium-offer";
     wrap.dataset.localizedOutput = "true";
     const txt = doc.createElement("span");
-    txt.textContent = SNOW[lang()].locked + " ";
+    txt.textContent = METHODS[lang()].locked + " ";
     const b = doc.createElement("button");
     b.type = "button";
     b.className = "save premium-see";
-    b.textContent = SNOW[lang()].see;
+    b.textContent = METHODS[lang()].see;
     b.addEventListener("click", () => {
       if (typeof before === "function") before();
       showMembership();
@@ -480,7 +481,9 @@
     return wrap;
   }
 
-  window.MPDDPremium = Object.freeze({ PRODUCT_ID, BASE_PLAN, accountToken, syncPurchases: () => syncPurchases(true), snowballLocked, offer, showMembership });
+  window.MPDDPremium = Object.freeze({ PRODUCT_ID, BASE_PLAN, accountToken, syncPurchases: () => syncPurchases(true), methodLocked, offer, showMembership });
+  // Plan y Métodos se dibujan antes que este archivo: que vuelvan a dibujarse con el candado.
+  if (isNative) window.dispatchEvent(new CustomEvent("mpdd-membership"));
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start);
   else start();
 })();

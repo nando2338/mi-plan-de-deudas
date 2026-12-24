@@ -104,7 +104,7 @@
     planLine.className = "membership-plan";
     const note = document.createElement("p");
     note.className = "label";
-    note.textContent = "Con Premium usas SolviPath sin anuncios y desbloqueas el método bola de nieve.";
+    note.textContent = "Con Premium usas SolviPath sin anuncios y desbloqueas los métodos avalancha y bola de nieve.";
     const row = document.createElement("div");
     row.className = "membership-row";
     const btn = document.createElement("button");

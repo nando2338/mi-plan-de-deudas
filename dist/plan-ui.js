@@ -15,6 +15,8 @@
     emptyTitle: "Arma tu plan en 2 minutos",
     emptyText: "Te ayudamos a decidir cuánto pagarle a cada deuda este mes para salir de deudas más rápido.",
     start: "Empezar",
+    freeNote: "Gratis: calcula cuánto te queda libre al mes y la suma de tus pagos mínimos.",
+    freeTitle: "Tus pagos mínimos de",
     noAccountNote: "Puedes armarlo sin cuenta; para guardarlo necesitas iniciar sesión.",
     adjust: "Ajustar mi plan",
     loading: "Cargando tu plan…",
@@ -433,8 +435,8 @@
       return;
     }
     const pd = pendingDraft();
-    // A draft kept to edit the fixed expenses is offered with or without an account.
-    if (pd && (signedIn() || pd.reason === "gastos")) {
+    // A draft kept to edit the fixed expenses or to see Premium is offered with or without an account.
+    if (pd && (signedIn() || pd.reason === "gastos" || pd.reason === "premium")) {
       const box = el("div", "notice plan-resume");
       box.append(el("p", "", pd.reason === "gastos" ? T.resumeFixed : T.resumeText), btn(T.resume, "save", () => openWizard(null, pd)), " ", btn(T.discard, "ghost", () => (dropDraft(), renderTab())));
       root.append(box);
@@ -442,7 +444,11 @@
     if (!saved) {
       const card = el("div", "plan-empty");
       card.append(el("h3", "", T.emptyTitle), el("p", "", T.emptyText), btn(T.start, "save plan-start", () => openWizard(null)));
-      if (!signedIn()) card.append(el("p", "label", T.noAccountNote));
+      if (methodLocked("avalanche")) {
+        const note = el("div", "plan-premium-note");
+        note.append(el("p", "label", T.freeNote), window.MPDDPremium.offer());
+        card.append(note);
+      } else if (!signedIn()) card.append(el("p", "label", T.noAccountNote));
       if (loadState === "error") card.append(el("p", "label", T.loadError));
       root.append(card);
       return;
@@ -499,8 +505,9 @@
   function planView(r, savedItems, d, readOnly) {
     const box = el("div", "plan-view");
     const h = el("h2");
-    h.append(el("span", "", T.s5Title), " ", raw("span", monthName(r.month)));
-    box.append(h, el("p", "label", r.method === "snowball" ? T.snowball : T.avalanche));
+    h.append(el("span", "", r.method ? T.s5Title : T.freeTitle), " ", raw("span", monthName(r.month)));
+    box.append(h);
+    if (r.method) box.append(el("p", "label", r.method === "snowball" ? T.snowball : T.avalanche));
     const items = r.items.map((it) => {
       const s = savedItems && savedItems.find((x) => x && x.debtId === it.debtId);
       return s ? Object.assign({}, it, { payment: Number(s.payment), approx: s.approx === null || s.approx === undefined ? null : Number(s.approx), first: !!s.first, dueDate: s.dueDate || it.dueDate }) : it;
@@ -629,15 +636,20 @@
     return wrap;
   }
 
-  /* 3.2: bola de nieve solo con Premium (ver premium.js). Un plan ya guardado con bola de nieve se respeta. */
-  function snowballLocked() {
-    // En la web Premium no se vende, así que ahí la bola de nieve sigue gratis.
-    const cap = window.Capacitor;
-    if (!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform())) return false;
-    const M = window.MPDDMembership;
-    if (M && M.isPremium()) return false;
-    return !(saved && saved.method === "snowball");
+  /* 3.2.4: los métodos de pago son parte de Premium en la app (ver premium.js). El método de un plan ya guardado
+     se respeta; sin plan guardado, el asistente calcula gratis lo que queda libre y los pagos mínimos del mes. */
+  const methodLocked = (method) => !!window.MPDDPremium && window.MPDDPremium.methodLocked(method, saved && saved.method);
+  function premiumTag() {
+    const tag = el("span", "premium-tag", "\u{1F512} Premium");
+    tag.dataset.localizedOutput = "true";
+    return tag;
   }
+  /* «Ver Premium» cierra el asistente sin perder lo escrito: el borrador se ofrece en la pestaña Plan. */
+  const premiumOffer = (d) =>
+    window.MPDDPremium.offer(() => {
+      keepDraft(d, { reason: "premium" });
+      closeWizard();
+    });
 
   /* ---------------- wizard ---------------- */
   function openWizard(fromSaved, fromDraft, opts) {
@@ -1095,6 +1107,7 @@
       return;
     }
     if (d.extra === null) d.extra = 0;
+    if (saved && methodLocked(d.method)) d.method = saved.method;
     const cur = r.planCurrency;
     const head = el("div", "pw-free" + (r.free <= 0 ? " negative" : ""));
     const h2 = el("h2", "", T.s4Free);
@@ -1154,7 +1167,9 @@
       val.textContent = fmt(d.extra, cur);
       slider.setAttribute("aria-valuetext", fmt(d.extra, cur));
       results.replaceChildren();
-      if (!x.hasDebts) {
+      if (methodLocked(d.method)) {
+        // Sin Premium: solo cuánto dinero queda libre.
+      } else if (!x.hasDebts) {
         results.append(el("p", "label", T.noDebtsPlan));
       } else if (x.status !== "paid") {
         results.append(el("p", "error", T.s4Never));
@@ -1177,35 +1192,42 @@
     nextButton(foot, T.next, () => go(5));
   }
   function step5(body, foot, d) {
-    // 3.2.4: sin Premium tampoco se muestran los resultados de bola de nieve.
-    const locked = snowballLocked();
-    if (locked) d.method = "avalanche";
+    if (saved && methodLocked(d.method)) d.method = saved.method;
+    const free = methodLocked(d.method);
     let r;
     try {
-      r = compute(d);
+      r = compute(d, free ? { extra: 0 } : {});
     } catch (e) {
       body.append(el("h2", "", T.s5Title), el("p", "error", T.s3Error));
       nextButton(foot, T.back, () => go(3));
+      return;
+    }
+    if (free) {
+      // Solo los mínimos por fecha: sin orden de pago, que es lo que da el método.
+      const items = r.items.map((it) => Object.assign({}, it, { first: false })).sort((a, b) => String(a.dueDate || "9").localeCompare(String(b.dueDate || "9")));
+      body.append(planView(Object.assign({}, r, { items, method: null }), null, d, false));
+      const box = el("div", "plan-premium-note");
+      box.append(premiumTag(), premiumOffer(d));
+      body.append(box);
+      nextButton(foot, T.close, () => closeWizard());
       return;
     }
     body.append(planView(r, null, d, false));
     const status = el("p", "label pw-status");
     status.setAttribute("role", "status");
     body.append(status);
-    const other = btn(d.method === "snowball" ? T.tryAvalanche : T.trySnowball, "ghost", () => {
-      if (locked && window.MPDDPremium) {
-        status.replaceChildren(window.MPDDPremium.offer(() => closeWizard()));
+    const otherMethod = d.method === "snowball" ? "avalanche" : "snowball";
+    const locked = methodLocked(otherMethod);
+    const other = btn(otherMethod === "avalanche" ? T.tryAvalanche : T.trySnowball, "ghost", () => {
+      if (locked) {
+        status.replaceChildren(premiumOffer(d));
         status.scrollIntoView && status.scrollIntoView({ block: "center" });
         return;
       }
-      d.method = d.method === "snowball" ? "avalanche" : "snowball";
+      d.method = otherMethod;
       renderStep();
     });
-    if (locked) {
-      const tag = el("span", "premium-tag", "\u{1F512} Premium");
-      tag.dataset.localizedOutput = "true";
-      other.append(" ", tag);
-    }
+    if (locked) other.append(" ", premiumTag());
     foot.append(other);
     const startBtn = nextButton(foot, T.startPlan, async () => {
       if (!r.hasDebts) {
@@ -1221,9 +1243,9 @@
         }));
         return;
       }
-      // 3.2: el plan con bola de nieve es parte de Premium (por si la membresía venció con el asistente abierto).
-      if (d.method === "snowball" && snowballLocked()) {
-        if (window.MPDDPremium) status.replaceChildren(window.MPDDPremium.offer(() => closeWizard()));
+      // Por si la membresía venció con el asistente abierto.
+      if (methodLocked(d.method)) {
+        status.replaceChildren(premiumOffer(d));
         return;
       }
       startBtn.disabled = true;
@@ -1413,7 +1435,7 @@
        With no session or no saved plan, opens the assistant with that method preselected. */
     async setMethod(method) {
       if (method !== "avalanche" && method !== "snowball") return { ok: false, error: "method" };
-      if (method === "snowball" && snowballLocked()) return { ok: false, error: "premium" };
+      if (methodLocked(method)) return { ok: false, error: "premium" };
       if (!signedIn() || !saved) {
         openWizard(saved, null, { method });
         return { ok: false, opened: true };
@@ -1465,6 +1487,7 @@
   }
   if (Cloud()) Cloud().onChange(onCloud);
   document.addEventListener("deudas:languagechange", () => (wizard ? renderStep() : renderTab()));
+  window.addEventListener("mpdd-membership", () => wizard || renderTab()); // el candado cambia con la membresía
   // 1.8: fixed expenses changed (Inicio, sync or this wizard): step 2 and the totals follow.
   let lastFixedSig = null;
   document.addEventListener("mpdd:gastoschange", (ev) => {

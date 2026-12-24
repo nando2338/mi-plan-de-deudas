@@ -27,7 +27,7 @@ function clickText(h, scope, label) {
   b.click();
   return b;
 }
-// 3.2: Premium (y su candado de bola de nieve) solo existe en la app de Android; en la web la bola de nieve es gratis.
+// Premium (y su candado de los métodos) solo existe en las apps; en la web los métodos son gratis.
 const APP = (win) => {
   win.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: {} };
 };
@@ -144,7 +144,7 @@ test("Métodos: cuando los dos métodos dan igual, y casos sin deudas o sin fin"
 
 test("Métodos: la barra de pago extra actualiza las tarjetas al instante", async () => {
   const store = [debt("s", "Pequeña", { balance: 500, rate: 10, minPayment: 25 }), debt("b", "Cara", { balance: 3000, rate: 30, minPayment: 90 })];
-  const h = load({ beforeParse: APP, storage: Object.assign({}, ES, { "nando-deudas-v1": JSON.stringify(store) }) });
+  const h = load({ storage: Object.assign({}, ES, { "nando-deudas-v1": JSON.stringify(store) }) });
   await openMethods(h);
   assert.match(text(h), /Mueve la barra para ver qué pasa/);
   const before = cardOf(h, "avalanche").querySelector(".met-interest").textContent;
@@ -162,17 +162,12 @@ test("Métodos: la barra de pago extra actualiza las tarjetas al instante", asyn
   assert.equal(sl.getAttribute("aria-valuetext"), "US$50.00 USD");
   // The motivation question picks the method the slider sentence and the button talk about.
   h.doc.querySelector('input[name="met-motive"][value="fast"]').click();
-  // 3.2.4: sin Premium no se muestra ninguna cifra de bola de nieve.
-  assert.match(h.doc.querySelector(".met-more-text").textContent, /^Avalancha: Pagando/);
-  assert.equal(cardOf(h, "snowball").querySelector(".met-interest"), null);
-  assert.match(cardOf(h, "snowball").textContent, /El método bola de nieve es parte de Premium.*Ver Premium/);
-  assert.equal(root(h).querySelector('.met-tl[data-method="snowball"]'), null);
-  assert.equal(h.doc.querySelector(".met-summary").textContent, "");
+  assert.match(h.doc.querySelector(".met-more-text").textContent, /^Bola de nieve: Pagando/);
   assert.match(text(h), /Te recomendamos bola de nieve/);
   assert.ok(cardOf(h, "snowball").classList.contains("recommended"));
-  // 3.2: sin Premium, el botón de bola de nieve lleva la marca «Premium».
-  assert.equal(root(h).querySelector(".met-final button").textContent, "Usar bola de nieve en mi plan \u{1F512} Premium");
-  assert.equal(root(h).querySelector(".met-final button .premium-tag").textContent, "\u{1F512} Premium");
+  // En la web los métodos son gratis: sin marca «Premium».
+  assert.equal(root(h).querySelector(".met-final button").textContent, "Usar bola de nieve en mi plan");
+  assert.equal(root(h).querySelector(".premium-tag"), null);
   h.doc.querySelector('input[name="met-motive"][value="cheap"]').click();
   assert.match(text(h), /Te recomendamos avalancha/);
   assert.equal(root(h).querySelector(".met-final button.save").textContent, "Usar avalancha en mi plan");
@@ -212,37 +207,73 @@ test("Métodos: 'Usar en mi plan' cambia el método del plan guardado; sin sesi�
   await waitFor(() => /Tu plan ya usa bola de nieve\./.test(text(h)));
   assert.match(text(h), /Listo: tu plan ahora usa este método\./);
   assert.match(h.doc.getElementById("plan-root").textContent, /Método bola de nieve/);
-  // No session (so no Premium): avalanche still opens the assistant; snowball shows the Premium offer.
+  // En la app sin Premium: los dos métodos con candado, sin ninguna cifra, y el pago mensual a la vista.
   const n = load({ beforeParse: APP, storage: Object.assign({}, ES, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await openMethods(n);
-  clickText(n, "#metodos-root", "Usar bola de nieve en mi plan \u{1F512} Premium");
-  await waitFor(() => root(n).querySelector(".premium-offer"), { label: "oferta Premium" });
+  assert.match(text(n), /US\$115\.00 USD/, "suma de los mínimos");
+  assert.equal(root(n).querySelectorAll(".met-locked .premium-tag").length, 2);
+  assert.equal(root(n).querySelector(".met-interest, .met-summary, .met-timeline, #met-extra, .met-use"), null);
+  assert.match(root(n).querySelector(".premium-offer").textContent, /Los métodos avalancha y bola de nieve son parte de Premium, junto con quitar los anuncios\. Ver Premium/);
+  for (const method of ["avalanche", "snowball"]) assert.deepEqual(JSON.parse(JSON.stringify(await n.win.MPDDPlan.setMethod(method))), { ok: false, error: "premium" });
   assert.equal(n.doc.querySelector(".plan-wizard"), null);
-  assert.match(root(n).querySelector(".premium-offer").textContent, /El método bola de nieve es parte de Premium, junto con quitar los anuncios\. Ver Premium/);
-  assert.deepEqual(JSON.parse(JSON.stringify(await n.win.MPDDPlan.setMethod("snowball"))), { ok: false, error: "premium" });
-  clickText(n, "#metodos-root", "Usar avalancha en mi plan");
-  assert.ok(n.doc.querySelector(".plan-wizard"));
   const r = await n.win.MPDDPlan.setMethod("otro");
   assert.equal(r.ok, false);
 });
 
-test("3.2.4: en el asistente la bola de nieve pide Premium desde la vista previa; un plan ya guardado con bola de nieve se respeta", async () => {
+test("3.2.4: en la app sin Premium el asistente solo da lo gratis; un plan ya guardado conserva su método", async () => {
   const store = [debt("s", "Pequeña", { balance: 500, rate: 10, minPayment: 25, due: "20" }), debt("b", "Cara", { balance: 3000, rate: 30, minPayment: 90, due: "25" })];
-  // Sin Premium, plan guardado con avalancha: tocar bola de nieve muestra la oferta.
+  const steps = (x) => {
+    for (let i = 0; i < 6 && !/Paso 5 de 5/.test(x.doc.querySelector(".plan-wizard").textContent); i++) clickText(x, ".plan-wizard", "Siguiente");
+  };
+  // Sin plan guardado: dinero libre y pagos mínimos, sin orden ni resultados del método, y sin guardar.
+  const s0 = new FakeServer();
+  const u0 = s0.addUser("a@ejemplo.test", "x12345678");
+  const f = load({ config: "test", server: s0, beforeParse: APP, storage: signedStorage(u0, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
+  const plan = () => f.doc.getElementById("plan-root");
+  await waitFor(() => plan().querySelector(".plan-start"), { label: "sin plan" });
+  assert.match(plan().textContent, /Gratis: calcula cuánto te queda libre al mes.*Ver Premium/);
+  f.win.MPDDPlan.open();
+  const income = f.doc.querySelector(".plan-wizard input");
+  income.value = "3000";
+  income.dispatchEvent(new f.win.Event("input", { bubbles: true }));
+  for (let i = 0; i < 6 && !/Paso 4 de 5/.test(f.doc.querySelector(".plan-wizard").textContent); i++) clickText(f, ".plan-wizard", "Siguiente");
+  assert.equal(f.doc.querySelector(".pw-payoff"), null, "sin fecha de salida");
+  steps(f);
+  const body = f.doc.querySelector(".pw-body");
+  assert.match(body.textContent, /Tus pagos mínimos de/);
+  assert.match(body.textContent, /US\$115\.00 USD/);
+  assert.doesNotMatch(body.textContent, /PAGA PRIMERO|Método avalancha/);
+  assert.doesNotMatch(f.doc.querySelector(".pw-foot").textContent, /Empezar mi plan|Probar/);
+  clickText(f, ".plan-wizard", "Ver Premium");
+  assert.equal(f.doc.querySelector(".plan-wizard"), null, "cierra el asistente y va a Membresía");
+  assert.equal(s0.plans.get(u0), undefined);
+  // Al activar Premium, lo escrito se retoma y se puede guardar.
+  s0.memberships.set(u0, { user_id: u0, plan: "premium_google", activa: true, vence_en: new Date(Date.now() + 30 * 86400000).toISOString() });
+  await f.win.MPDDMembership.refresh();
+  await waitFor(() => f.win.MPDDMembership.isPremium(), { label: "Premium" });
+  assert.equal(plan().querySelector(".premium-offer"), null);
+  clickText(f, "#plan-root", "Continuar con tu plan");
+  assert.match(f.doc.querySelector(".pw-body").textContent, /Método avalancha/);
+  clickText(f, ".plan-wizard", "Empezar mi plan");
+  await waitFor(() => s0.plans.get(u0), { label: "plan guardado" });
+  // Plan guardado con avalancha: sigue abierto; la bola de nieve pide Premium.
   const server = new FakeServer();
   const uid = server.addUser("a@ejemplo.test", "x12345678");
   server.plans.set(uid, planRow(uid));
   const h = load({ config: "test", server, beforeParse: APP, storage: signedStorage(uid, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await waitFor(() => h.win.MPDDPlan.current(), { label: "plan cargado" });
+  await openMethods(h);
+  assert.ok(cardOf(h, "avalanche").querySelector(".met-interest"));
+  assert.equal(cardOf(h, "snowball").querySelector(".met-interest"), null);
+  assert.equal(root(h).querySelector('.met-tl[data-method="snowball"]'), null);
   h.win.MPDDPlan.open();
-  for (let i = 0; i < 6 && !/Empezar mi plan/.test(h.doc.querySelector(".plan-wizard").textContent); i++) clickText(h, ".plan-wizard", "Siguiente");
+  steps(h);
   clickText(h, ".plan-wizard", "Probar método bola de nieve \u{1F512} Premium");
-  assert.doesNotMatch(h.doc.querySelector(".pw-body").textContent, /Método bola de nieve: primero/, "sin vista previa");
-  await waitFor(() => h.doc.querySelector(".pw-status .premium-offer"), { label: "oferta" });
-  await sleep(80);
-  assert.equal(server.plans.get(uid).method, "avalanche", "no se guardó");
-  clickText(h, ".plan-wizard", "Ver Premium");
-  assert.equal(h.doc.querySelector(".plan-wizard"), null, "cierra el asistente y va a Membresía");
+  assert.ok(h.doc.querySelector(".pw-status .premium-offer"));
+  assert.match(h.doc.querySelector(".pw-body").textContent, /Método avalancha/);
+  assert.equal(server.plans.get(uid).method, "avalanche");
+  clickText(h, ".plan-wizard", "Empezar mi plan");
+  await waitFor(() => !h.doc.querySelector(".plan-wizard"), { label: "se puede volver a guardar" });
   // Plan que ya estaba guardado con bola de nieve: se puede volver a guardar sin Premium.
   const s2 = new FakeServer();
   const u2 = s2.addUser("a@ejemplo.test", "x12345678");
@@ -259,7 +290,7 @@ test("3.2.4: en el asistente la bola de nieve pide Premium desde la vista previa
   assert.equal(g.doc.querySelector(".premium-offer"), null);
 });
 
-test("3.2: en la web la bola de nieve sigue gratis (Premium solo se vende en la app)", async () => {
+test("3.2: en la web los métodos siguen gratis (Premium solo se vende en la app)", async () => {
   const store = [debt("s", "Pequeña", { balance: 500, rate: 10, minPayment: 25, due: "20" }), debt("b", "Cara", { balance: 3000, rate: 30, minPayment: 90, due: "25" })];
   const server = new FakeServer();
   const uid = server.addUser("a@ejemplo.test", "x12345678");
@@ -267,7 +298,7 @@ test("3.2: en la web la bola de nieve sigue gratis (Premium solo se vende en la 
   const h = load({ config: "test", server, storage: signedStorage(uid, { "deudas-currency-pref-v1": "USD", "nando-deudas-v1": JSON.stringify(store) }) });
   await waitFor(() => h.win.MPDDPlan.current(), { label: "plan cargado" });
   assert.equal(h.win.MPDDMembership.isPremium(), false);
-  assert.equal(h.win.MPDDPremium.snowballLocked("avalanche"), false);
+  assert.equal(h.win.MPDDPremium.methodLocked("snowball", "avalanche"), false);
   await openMethods(h);
   assert.equal(root(h).querySelector(".premium-tag"), null, "sin marca Premium en la web");
   clickText(h, "#metodos-root", "Usar bola de nieve en mi plan");

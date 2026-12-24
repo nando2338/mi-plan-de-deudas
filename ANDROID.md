@@ -114,7 +114,7 @@ Los avisos de pago llegan con la app cerrada y cada uno suma 1 al número del í
 
 ## Premium mensual (Google Play Billing, desde la 3.2)
 
-Premium incluye dos cosas: **sin anuncios** y **usar el método bola de nieve en «Tu plan de pagos»**. Comparar los métodos y ver la vista previa con bola de nieve sigue siendo gratis; lo que pide Premium es guardar el plan con ese método. Quien ya tenía un plan guardado con bola de nieve antes de la 3.2 lo conserva. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
+Premium incluye dos cosas: **sin anuncios** y, desde la 3.2.4, **los métodos avalancha y bola de nieve** (sus resultados en Métodos y armar «Tu plan de pagos» con ellos). Gratis quedan las deudas, los gastos fijos, los avisos, el calendario, el gráfico y, en el asistente del plan, cuánto queda libre al mes y los pagos mínimos. Quien ya tenía un plan guardado lo conserva con su método. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
 
 Cómo funciona:
 
