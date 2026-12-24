@@ -4,7 +4,7 @@
 //   1. Valida la sesión con el servidor de Auth.
 //   2. Pregunta a Apple el estado real (App Store Server API, Get All Subscription Statuses). Primero en
 //      producción y, si Apple no conoce la transacción, en sandbox (TestFlight y revisores de Apple).
-//   3. Exige que sea el producto Premium y de ESTA cuenta (appAccountToken = id del usuario).
+//   3. Exige que sea un producto Premium (cualquiera de los planes: la persona pudo cambiar de uno a otro) y de ESTA cuenta (appAccountToken = id del usuario).
 //   4. Guarda la suscripción en public.compras_apple y recalcula public.membresias (plan "premium_apple").
 //
 // Secretos (Supabase → Edge Functions → Secrets), de App Store Connect → Usuarios y acceso → Integraciones →
@@ -17,7 +17,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { evaluar, membresia } from "./estado.mjs";
 
 const BUNDLE = "com.solvipath.app";
-const PRODUCTS = ["solvipath_premium"];
+const PRODUCTS = ["solvipath_premium", "solvipath_premium_6meses", "solvipath_premium_anual"]; // mensual, 6 meses y anual
 const HOSTS = ["https://api.storekit.apple.com", "https://api.storekit-sandbox.apple.com"];
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -82,11 +82,11 @@ Deno.serve(async (req) => {
   }
   if (!resp) return json({ premium: false, reason: "not_found" });
 
-  const ev = evaluar(resp, productId, BUNDLE, uid);
+  const ev = evaluar(resp, PRODUCTS, BUNDLE, uid);
   if (!ev.valida) return json({ premium: false, reason: ev.motivo });
 
   const { error: upError } = await admin.from("compras_apple").upsert(
-    { original_transaction_id: ev.original, user_id: uid, product_id: productId, estado: ev.estado, activa: ev.activa, vence_en: ev.venceEn, prueba: ev.prueba, actualizado: new Date().toISOString() },
+    { original_transaction_id: ev.original, user_id: uid, product_id: ev.producto, estado: ev.estado, activa: ev.activa, vence_en: ev.venceEn, prueba: ev.prueba, actualizado: new Date().toISOString() },
     { onConflict: "original_transaction_id" },
   );
   if (upError) return json({ error: "server" }, 500);

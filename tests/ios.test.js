@@ -31,7 +31,7 @@ test("iPhone: proyecto, enlace de los correos, privacidad, anuncios y plugins", 
 });
 
 function bridge() {
-  const b = { notifs: [], delivered: [], badges: [], files: [], shared: [], used: [], calls: [], entitlements: [], np: {} };
+  const b = { notifs: [], delivered: [], badges: [], files: [], shared: [], used: [], calls: [], entitlements: [], np: {}, products: [{ identifier: "solvipath_premium", priceString: "US$ 2.99" }] };
   b.install = (win) => {
     win.URL.createObjectURL = () => "blob:https://localhost/" + b.files.length + "-" + Math.random();
     win.URL.revokeObjectURL = () => {};
@@ -53,7 +53,7 @@ function bridge() {
       NativePurchases: {
         addListener: (n, cb) => (b.np[n] = cb),
         isBillingSupported: async () => ({ isBillingSupported: true }),
-        getProducts: async () => ({ products: [{ identifier: "solvipath_premium", priceString: "US$ 2.99" }] }),
+        getProducts: async () => ({ products: b.products }),
         purchaseProduct: async (o) => (b.calls.push(["purchase", o]), b.purchase(o)),
         restorePurchases: async () => void b.calls.push(["restore"]),
         getPurchases: async (o) => (b.calls.push(["getPurchases", o]), { purchases: b.entitlements }),
@@ -91,6 +91,47 @@ test("iPhone: Premium con textos de la App Store, enlaces legales y nada que men
   };
   h.doc.querySelectorAll(".app-view").forEach((v) => v.childNodes.forEach(walk)); // también las pestañas ocultas
   assert.doesNotMatch(visible.join(" "), /android|google play|play store/i);
+});
+
+test("iPhone: si la App Store no entrega el precio se puede reintentar, y la semana gratis solo se ofrece a quien puede usarla", async () => {
+  const b = bridge();
+  const [plan] = b.products;
+  b.products = [];
+  const h = iphone(b);
+  await waitFor(() => h.doc.getElementById("premium-retry"), { label: "reintentar", timeout: 4000 });
+  assert.equal(h.doc.getElementById("premium-buy"), null);
+  const week = { price: 0, numberOfPeriods: 1, subscriptionPeriod: { unit: 1, numberOfUnits: 1 } };
+  b.products = [{ ...plan, introductoryPrice: week, introEligibility: 2 }];
+  h.doc.getElementById("premium-retry").click();
+  await waitFor(() => h.doc.querySelector(".premium-plan-trial"), { label: "semana gratis", timeout: 4000 });
+  assert.match(h.doc.getElementById("premium-buy").textContent, /Mensual US\$ 2\.99 al mes .*Suscribirme$/);
+  assert.equal(h.doc.querySelector(".premium-plan-trial").textContent, "1 semana gratis; después, US$ 2.99 al mes.");
+
+  const usada = bridge();
+  usada.products = [{ ...plan, introductoryPrice: week, introEligibility: 1 }];
+  const h2 = iphone(usada);
+  await waitFor(() => h2.doc.getElementById("premium-buy") && !h2.doc.getElementById("premium-buy").disabled, { label: "precio", timeout: 4000 });
+  assert.equal(h2.doc.querySelector(".premium-plan-trial"), null);
+});
+
+test("iPhone: tres planes con su ahorro; comprar el anual pide y verifica ese producto", async () => {
+  const b = bridge();
+  b.products = [
+    { identifier: "solvipath_premium_anual", price: 24.99, priceString: "$24.99" },
+    { identifier: "solvipath_premium", price: 2.99, priceString: "$2.99" },
+    { identifier: "solvipath_premium_6meses", price: 14.99, priceString: "$14.99" },
+  ];
+  const h = iphone(b);
+  await waitFor(() => h.doc.getElementById("premium-buy-12"), { label: "planes", timeout: 4000 });
+  assert.deepEqual([...h.doc.querySelectorAll(".premium-plan")].map((e) => e.textContent), [
+    "Mensual $2.99 al mes Suscribirme",
+    "6 meses $14.99 cada 6 meses Ahorras 16 % Suscribirme",
+    "Anual $24.99 al año Ahorras 30 % Suscribirme",
+  ]);
+  b.purchase = async (o) => ({ productIdentifier: o.productIdentifier, transactionId: "9", expirationDate: new Date(Date.now() + 365 * 864e5).toISOString() });
+  h.doc.getElementById("premium-buy-12").click();
+  await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "premium" });
+  assert.equal(b.calls.find((c) => c[0] === "purchase")[1].productIdentifier, "solvipath_premium_anual");
 });
 
 test("iPhone: el número del ícono es el total de pagos avisados y baja al limpiar", async () => {
@@ -199,7 +240,7 @@ test("verificar-compra-apple: cuenta, producto, gracia, revocada y convivencia c
   const now = Date.now();
   const jws = (o) => "x." + Buffer.from(JSON.stringify(o)).toString("base64url") + ".y";
   const resp = (status, tx = {}, ren = {}, top = {}) => ({ bundleId: "com.solvipath.app", environment: "Production", data: [{ lastTransactions: [{ status, originalTransactionId: "1", signedTransactionInfo: jws({ bundleId: "com.solvipath.app", productId: "solvipath_premium", appAccountToken: "U1-ABC".toLowerCase(), expiresDate: now + 1000, ...tx }), signedRenewalInfo: jws(ren) }] }], ...top });
-  const ev = (r, u = "u1-abc") => E.evaluar(r, "solvipath_premium", "com.solvipath.app", u, now);
+  const ev = (r, u = "u1-abc") => E.evaluar(r, ["solvipath_premium", "solvipath_premium_anual"], "com.solvipath.app", u, now);
   assert.equal(ev(resp(1)).activa, true);
   assert.equal(ev(resp(1), "otra").motivo, "other_account");
   assert.equal(ev(resp(1, { appAccountToken: undefined })).motivo, "other_account");

@@ -88,3 +88,11 @@ header .top .private{order:3;flex:0 0 100%}
 .account-enter.account-register:hover{background:#f7d684}
 @media(max-width:560px){header .top.top-register .brand{flex:1 1 calc(100% - 150px)}header .top.top-register .private{order:3;flex:1 1 calc(100% - 110px);min-width:0;margin-top:0}header .top.top-register .language-control{order:4}}
 #account-root .account-panel-enter{min-height:44px}
+/* 3.2.2: planes de Premium (mensual, 6 meses y anual) */
+#premium-box .premium-plan{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;margin:10px 0;padding:12px 14px;border:1.5px solid #176849;border-radius:12px;background:#fff;color:#142a28;font:inherit;text-align:left;cursor:pointer}
+#premium-box .premium-plan:disabled{opacity:.6;cursor:wait}
+.premium-plan-text{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;overflow-wrap:anywhere}.premium-plan-name{font-weight:800}.premium-plan-price{font-size:14px}.premium-plan-trial{font-size:13px;color:#4f625f}
+.premium-plan-save{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:#f3c969;color:#1f2a1d}
+.premium-plan-cta{flex:none;padding:10px 14px;border-radius:9px;background:#176849;color:#fff;font-size:14px;font-weight:700}
+#premium-restore,#premium-manage,#premium-retry,#premium-box .membership-row #premium-buy{min-height:44px;padding:10px 15px;border:1px solid #cfdcd2;border-radius:9px;background:#fff;color:#176849;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.premium-legal a{color:#176849}

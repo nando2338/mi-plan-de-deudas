@@ -1,4 +1,4 @@
-/* SolviPath 3.2: Premium mensual (quita los anuncios) con Google Play Billing, solo en la app de Android.
+/* SolviPath 3.2: Premium (quita los anuncios) con Google Play Billing y App Store. Desde la 3.2.2, tres planes.
    - En la web no se vende nada: la sección Membresía dice que Premium se compra en la app de Android.
    - Compra: plugin NativePurchases (@capgo/native-purchases). La compra va ligada a la cuenta: se envía a Google
      un identificador derivado del usuario (SHA-256 de su id, nunca el correo) y NO se reconoce (acknowledge)
@@ -13,11 +13,18 @@
    - iPhone: el mismo producto se vende con la App Store (StoreKit). La compra lleva el id del usuario como
      appAccountToken y la Edge Function "verificar-compra-apple" pregunta el estado a Apple (ver IOS.md).
      Apple no permite exigir una cuenta para comprar: sin sesión, Premium vale en los iPhone de esa cuenta de Apple.
-   Producto en Play Console: suscripción «solvipath_premium» con el plan base «mensual» (ver ANDROID.md). */
+   Planes: mensual, 6 meses y anual. En Google Play son planes base de una sola suscripción («solvipath_premium»);
+   en la App Store son tres productos del mismo grupo. Solo se muestran los que la tienda devuelve. */
 (function () {
   "use strict";
   const PRODUCT_ID = "solvipath_premium";
   const BASE_PLAN = "mensual";
+  // base: plan base de Google Play; apple: producto de la App Store.
+  const PLANS = [
+    { base: "mensual", apple: "solvipath_premium", months: 1, el: "premium-buy" },
+    { base: "semestral", apple: "solvipath_premium_6meses", months: 6, el: "premium-buy-6" },
+    { base: "anual", apple: "solvipath_premium_anual", months: 12, el: "premium-buy-12" },
+  ];
   const doc = document;
   const lang = () => (doc.documentElement.lang === "en" ? "en" : "es");
   const TXT = {
@@ -25,9 +32,11 @@
       web: "Premium se compra dentro de la app de Android (Google Play). Si ya lo tienes, inicia sesión con la misma cuenta.",
       loading: "Cargando…",
       unavailable: "La suscripción no está disponible en este momento. Intenta más tarde.",
-      buy: "Quitar anuncios",
-      perMonth: (p) => p + " al mes",
-      terms: "Suscripción mensual con Google Play. Se renueva cada mes hasta que la canceles en Google Play.",
+      buy: "Suscribirme",
+      name: { 1: "Mensual", 6: "6 meses", 12: "Anual" },
+      per: { 1: (p) => p + " al mes", 6: (p) => p + " cada 6 meses", 12: (p) => p + " al año" },
+      save: (n) => "Ahorras " + n + " %",
+      terms: "Suscripción con Google Play. Se renueva al final de cada periodo hasta que la canceles en Google Play.",
       signIn: "Inicia sesión o crea una cuenta (arriba, en Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.",
       restore: "Restaurar compra",
       manage: "Administrar suscripción",
@@ -44,9 +53,11 @@
       web: "Premium is purchased inside the Android app (Google Play). If you already have it, sign in with the same account.",
       loading: "Loading…",
       unavailable: "The subscription is not available right now. Try again later.",
-      buy: "Remove ads",
-      perMonth: (p) => p + " per month",
-      terms: "Monthly subscription through Google Play. It renews every month until you cancel it in Google Play.",
+      buy: "Subscribe",
+      name: { 1: "Monthly", 6: "6 months", 12: "Yearly" },
+      per: { 1: (p) => p + " per month", 6: (p) => p + " every 6 months", 12: (p) => p + " per year" },
+      save: (n) => "Save " + n + "%",
+      terms: "Subscription through Google Play. It renews at the end of each period until you cancel it in Google Play.",
       signIn: "Sign in or create an account (above, in Account) to subscribe. That way your Premium is kept even if you change phones.",
       restore: "Restore purchase",
       manage: "Manage subscription",
@@ -63,7 +74,11 @@
   /* En iPhone los textos no pueden nombrar otras tiendas (norma 2.3.10 de Apple) y hay que enlazar términos y privacidad. */
   const TXT_IOS = {
     es: {
-      terms: "Suscripción mensual con la App Store. El pago se carga a tu cuenta de Apple y se renueva cada mes, salvo que la canceles al menos 24 horas antes de que termine el periodo.",
+      unavailable: "La App Store todavía no entrega el precio de Premium. Revisa tu conexión e intenta de nuevo.",
+      retry: "Reintentar",
+      trialWeek: (p) => "1 semana gratis; después, " + p + ".",
+      trial: (p) => "Empieza con un periodo gratis; después, " + p + ".",
+      terms: "Suscripción con la App Store. El pago se carga a tu cuenta de Apple y se renueva al final de cada periodo, salvo que la canceles al menos 24 horas antes de que termine el periodo.",
       verifying: "Verificando la compra con la App Store…",
       pending: "Tu pago está pendiente. Premium se activará cuando la App Store lo confirme.",
       notFound: "No encontramos una suscripción activa en esta cuenta de Apple.",
@@ -71,7 +86,11 @@
       privacyLink: "Política de privacidad",
     },
     en: {
-      terms: "Monthly subscription through the App Store. Payment is charged to your Apple Account and renews every month unless you cancel at least 24 hours before the period ends.",
+      unavailable: "The App Store is not returning the Premium price yet. Check your connection and try again.",
+      retry: "Try again",
+      trialWeek: (p) => "1 week free, then " + p + ".",
+      trial: (p) => "Starts with a free period, then " + p + ".",
+      terms: "Subscription through the App Store. Payment is charged to your Apple Account and renews at the end of each period unless you cancel at least 24 hours before the period ends.",
       verifying: "Verifying the purchase with the App Store…",
       pending: "Your payment is pending. Premium will turn on when the App Store confirms it.",
       notFound: "We didn't find an active subscription on this Apple Account.",
@@ -110,7 +129,7 @@
   }
 
   /* ---------- estado ---------- */
-  const state = { product: null, loaded: false, unavailable: false, busy: false, message: "", messageKey: "" };
+  const state = { offers: [], loaded: false, unavailable: false, busy: false, message: "", messageKey: "" };
 
   /* ---------- interfaz (dentro de la sección Membresía de membresia.js) ---------- */
   let box = null;
@@ -136,6 +155,29 @@
     b.addEventListener("click", onClick);
     return b;
   }
+  /* Un botón por plan: nombre, precio, ahorro frente a pagar cada mes y semana gratis si la hay. */
+  function planButton(offer) {
+    const { plan, product } = offer;
+    const price = product.priceString ? t("per")[plan.months](product.priceString) : "";
+    const b = button(plan.el, "", () => buy(offer), state.busy);
+    b.className = "premium-plan";
+    const span = (cls, text) => {
+      const e = doc.createElement("span");
+      e.className = cls;
+      e.textContent = text;
+      return e;
+    };
+    const left = span("premium-plan-text", "");
+    left.append(span("premium-plan-name", t("name")[plan.months]), " ", span("premium-plan-price", price));
+    const month = state.offers.find((o) => o.plan.months === 1);
+    const base = month ? Number(month.product.price) * plan.months : 0;
+    const pct = base > 0 && Number(product.price) > 0 ? Math.floor((1 - Number(product.price) / base) * 100) : 0;
+    if (plan.months > 1 && pct > 0) left.append(" ", span("premium-plan-save", t("save")(pct)));
+    const free = isIOS && price ? trialText(product, price) : "";
+    if (free) left.append(" ", span("premium-plan-trial", free));
+    b.append(left, " ", span("premium-plan-cta", t("buy")));
+    return b;
+  }
   function render() {
     if (!ensureUi()) return;
     box.textContent = "";
@@ -154,15 +196,21 @@
     } else if (!state.loaded) {
       row.append(button("premium-buy", t("loading"), () => {}, true));
       box.append(row);
-    } else if (state.unavailable || !state.product) {
+    } else if (state.unavailable || !state.offers.length) {
       info.textContent = t("unavailable");
       box.append(info);
+      if (isIOS) {
+        row.append(button("premium-retry", t("retry"), retry, state.busy));
+        box.append(row);
+      }
     } else {
-      const price = state.product.priceString ? " · " + t("perMonth")(state.product.priceString) : "";
-      row.append(button("premium-buy", t("buy") + price, buy, state.busy));
-      if (isIOS || userId()) row.append(button("premium-restore", t("restore"), () => syncPurchases(true), state.busy));
+      for (const o of state.offers) box.append(planButton(o));
+      if (isIOS || userId()) {
+        row.append(button("premium-restore", t("restore"), () => syncPurchases(true), state.busy));
+        box.append(row);
+      }
       info.textContent = t("terms");
-      box.append(row, info);
+      box.append(info);
       if (isIOS) {
         const links = doc.createElement("p");
         links.className = "label premium-legal";
@@ -198,28 +246,44 @@
     try {
       const sup = await NP.isBillingSupported();
       if (!sup || sup.isBillingSupported !== true) throw new Error("billing");
-      const r = await NP.getProducts({ productIdentifiers: [PRODUCT_ID], productType: "subs" });
+      const r = await NP.getProducts({ productIdentifiers: isIOS ? PLANS.map((p) => p.apple) : [PRODUCT_ID], productType: "subs" });
       const list = (r && r.products) || [];
-      // Una entrada por oferta: se prefiere la del plan base mensual.
-      state.product = list.find((p) => p.identifier === BASE_PLAN) || list[0] || null;
-      state.unavailable = !state.product;
+      // Google devuelve una entrada por oferta; se toma la primera de cada plan base.
+      state.offers = PLANS.map((plan) => ({ plan, product: list.find((p) => p.identifier === (isIOS ? plan.apple : plan.base)) })).filter((o) => o.product);
+      state.unavailable = !state.offers.length;
     } catch (_) {
-      state.product = null;
+      state.offers = [];
       state.unavailable = true;
     }
     state.loaded = true;
     render();
   }
 
-  async function verify(token) {
+  /* iPhone: semana gratis, solo si Apple dice que esta cuenta todavía puede usarla (introEligibility 2). */
+  function trialText(p, price) {
+    const o = p.introductoryPrice;
+    if (!o || Number(o.price) !== 0 || p.introEligibility !== 2) return "";
+    const d = o.subscriptionPeriod || {};
+    const week = Number(o.numberOfPeriods || 1) === 1 && ((d.unit === 1 && d.numberOfUnits === 1) || (d.unit === 0 && d.numberOfUnits === 7));
+    return t(week ? "trialWeek" : "trial")(price);
+  }
+  function retry() {
+    state.loaded = false;
+    render();
+    return loadProduct();
+  }
+
+  const isPremiumProduct = (p) => !!p && PLANS.some((x) => (isIOS ? x.apple : PRODUCT_ID) === p.productIdentifier);
+
+  async function verify(token, productId) {
     const c = cloud();
     if (!c || typeof c.verifyPurchase !== "function") return { ok: false, error: "config" };
-    const r = await c.verifyPurchase(token, PRODUCT_ID, isIOS ? "apple" : "google");
+    const r = await c.verifyPurchase(token, productId || PRODUCT_ID, isIOS ? "apple" : "google");
     if (r.ok && r.premium && window.MPDDMembership) await window.MPDDMembership.refresh();
     return r;
   }
 
-  async function buy() {
+  async function buy({ plan }) {
     if (state.busy) return;
     const uid = userId();
     if (!uid && !isIOS) {
@@ -233,8 +297,8 @@
     let tx = null;
     try {
       tx = await NP.purchaseProduct({
-        productIdentifier: PRODUCT_ID,
-        planIdentifier: BASE_PLAN,
+        productIdentifier: isIOS ? plan.apple : PRODUCT_ID,
+        planIdentifier: plan.base,
         productType: "subs",
         appAccountToken: isIOS ? uid || undefined : await accountToken(uid), // StoreKit exige un UUID; el id del usuario ya lo es
         autoAcknowledgePurchases: isIOS, // Google: lo reconoce el servidor después de validar. Apple: la suscripción sigue disponible para verificarla
@@ -257,7 +321,7 @@
     }
     if (isIOS) {
       setStore([tx]);
-      if (uid) verify(proof(tx)).catch(() => {}); // la liga a la cuenta; si falla, se reintenta al abrir la app
+      if (uid) verify(proof(tx), plan.apple).catch(() => {}); // la liga a la cuenta; si falla, se reintenta al abrir la app
       state.busy = false;
       say("done");
       return;
@@ -282,7 +346,7 @@
     if (!M || !M.setStore) return false;
     let best = null;
     for (const p of purchases) {
-      if (!p || p.productIdentifier !== PRODUCT_ID || p.revocationDate) continue;
+      if (!isPremiumProduct(p) || p.revocationDate) continue;
       // Apple solo entrega suscripciones vigentes; en el periodo de gracia la fecha ya pasó y se da un día más.
       const t = Math.max(Date.parse(p.expirationDate || "") || 0, Date.now() + 24 * 3600 * 1000);
       if (!best || t > best) best = t;
@@ -299,10 +363,10 @@
     let list = [];
     try {
       const r = await NP.getPurchases({ productType: "subs", onlyCurrentEntitlements: true });
-      list = ((r && r.purchases) || []).filter((p) => p && p.productIdentifier === PRODUCT_ID && proof(p));
+      list = ((r && r.purchases) || []).filter((p) => isPremiumProduct(p) && proof(p));
       setStore(list);
     } catch (_) {}
-    if (userId() && list.length) await verify(proof(list[0])).catch(() => {});
+    if (userId() && list.length) await verify(proof(list[0]), list[0].productIdentifier).catch(() => {});
     if (manual) state.busy = false;
     if (manual) say(isPremium() ? "restored" : "notFound");
     else render();
@@ -354,6 +418,10 @@
         if (NP.addListener) NP.addListener("transactionUpdated", () => syncPurchases(false));
       } catch (_) {}
       syncPurchases(false); // al abrir la app
+      // Si la App Store no entregó el precio, se vuelve a pedir al regresar a la app.
+      doc.addEventListener("visibilitychange", () => {
+        if (doc.visibilityState === "visible" && state.loaded && state.unavailable) retry();
+      });
     }
     const c = cloud();
     if (c && typeof c.onChange === "function")

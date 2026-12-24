@@ -6,7 +6,7 @@ Lo que cambia respecto a Android está en `dist/native.js`, `dist/premium.js` y 
 
 - **Descargas** (respaldo, CSV, calendario): abren la hoja de compartir de iPhone.
 - **Número del ícono**: en iPhone es un total, no una suma. Lo maneja `ios/App/App/BadgePlugin.swift`.
-- **Premium**: la misma suscripción `solvipath_premium`, vendida por la App Store y verificada con Apple.
+- **Premium**: tres planes (mensual, 6 meses y anual), vendidos por la App Store y verificados con Apple.
 - **Anuncios**: AdMob sin permiso de rastreo (ATT), así que no se usa el identificador de publicidad.
 - Ningún texto de la app puede nombrar Android ni Google Play (norma 2.3.10 de Apple).
 
@@ -25,7 +25,7 @@ Para subir a TestFlight: **Run workflow** con «Subir a App Store Connect» marc
 **2. App Store Connect.**
 1. **Empresa (Business)**: aceptar el contrato de apps de pago y completar banco e impuestos. Sin esto no se vende la suscripción.
 2. **Apps → + → Nueva app**: iOS, nombre SolviPath, idioma Español (México), ID del paquete `com.solvipath.app`, SKU `solvipath`.
-3. **Suscripciones**: grupo «SolviPath Premium», producto `solvipath_premium` (exacto), 1 mes, US$ 2.99, oferta introductoria de 7 días gratis. La primera suscripción se envía a revisión junto con la versión de la app.
+3. **Suscripciones**: grupo «SolviPath Premium», tres productos del mismo nivel: `solvipath_premium` (1 mes, US$ 2.99, 7 días gratis), `solvipath_premium_6meses` (6 meses, US$ 14.99) y `solvipath_premium_anual` (1 año, US$ 24.99). La app solo muestra los que Apple devuelve. La primera suscripción se envía a revisión junto con la versión de la app.
 
 **3. Clave para subir la app.** App Store Connect → **Usuarios y acceso → Integraciones → API de App Store Connect** → clave de equipo con acceso Admin. En GitHub → Settings → Secrets → Actions:
 

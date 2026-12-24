@@ -13,12 +13,12 @@ export function leerJws(jws) {
 }
 
 /**
- * Interpreta la respuesta de Get All Subscription Statuses para un producto y una cuenta de SolviPath.
+ * Interpreta la respuesta de Get All Subscription Statuses para los productos Premium y una cuenta de SolviPath.
  * status de Apple: 1 activa, 2 vencida, 3 reintento de cobro, 4 periodo de gracia, 5 revocada.
- * Devuelve { valida, activa, venceEn, estado, motivo, original, prueba }.
+ * Devuelve { valida, activa, venceEn, estado, motivo, original, producto, prueba }.
  */
-export function evaluar(resp, productId, bundleId, userId, ahora = Date.now()) {
-  const nada = (motivo) => ({ valida: false, activa: false, venceEn: null, estado: "0", motivo, original: null, prueba: false });
+export function evaluar(resp, productIds, bundleId, userId, ahora = Date.now()) {
+  const nada = (motivo) => ({ valida: false, activa: false, venceEn: null, estado: "0", motivo, original: null, producto: null, prueba: false });
   if (!resp || resp.bundleId !== bundleId) return nada("product");
   const prueba = resp.environment === "Sandbox";
   let mejor = null;
@@ -26,7 +26,7 @@ export function evaluar(resp, productId, bundleId, userId, ahora = Date.now()) {
   for (const g of Array.isArray(resp.data) ? resp.data : []) {
     for (const l of Array.isArray(g.lastTransactions) ? g.lastTransactions : []) {
       const tx = leerJws(l.signedTransactionInfo);
-      if (!tx || tx.productId !== productId || tx.bundleId !== bundleId) continue;
+      if (!tx || !productIds.includes(tx.productId) || tx.bundleId !== bundleId) continue;
       if (String(tx.appAccountToken || "").toLowerCase() !== String(userId).toLowerCase()) {
         ajena = true;
         continue;
@@ -38,7 +38,7 @@ export function evaluar(resp, productId, bundleId, userId, ahora = Date.now()) {
         if (Number.isFinite(gracia) && gracia > vence) vence = gracia;
       }
       const activa = (l.status === 1 || l.status === 4) && !tx.revocationDate && Number.isFinite(vence) && vence > ahora;
-      const fila = { valida: true, activa, venceEn: Number.isFinite(vence) ? new Date(vence).toISOString() : null, estado: String(l.status), motivo: activa ? null : "inactive", original: String(l.originalTransactionId || tx.originalTransactionId || ""), prueba };
+      const fila = { valida: true, activa, venceEn: Number.isFinite(vence) ? new Date(vence).toISOString() : null, estado: String(l.status), motivo: activa ? null : "inactive", original: String(l.originalTransactionId || tx.originalTransactionId || ""), producto: tx.productId, prueba };
       if (fila.original && (!mejor || (activa && !mejor.activa))) mejor = fila;
     }
   }

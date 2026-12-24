@@ -86,7 +86,7 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 - **Avisos con la app cerrada**: se programan en el teléfono hasta 60 avisos de los próximos 45 días y se reprograman al abrir la app, al cambiar deudas/pagos/gastos o los ajustes. Si no abres la app en más de ~45 días, se acaban.
 - **Sin service worker** dentro de la app (Capacitor ya sirve los archivos locales). Las actualizaciones llegan al publicar una versión nueva de la app.
 - `android:allowBackup="false"`: los datos y la sesión no se copian a copias de seguridad de Google.
-- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.1.
+- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.2.
 - En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. Premium se compra solo dentro de la app de Android, con Google Play Billing (desde la 3.2).
 
 ## Anuncios (AdMob, desde la 3.1)
@@ -142,6 +142,15 @@ Límite conocido: un reembolso o una cancelación hecha por Google no quita Prem
 | Plan base → ID | `mensual` (exacto) |
 | Tipo | Renovación automática, período de facturación **1 mes** |
 | Precio | **US$ 2,99** al mes (decidido el 20/12/2026). Usa «Convertir precios» para que Google lo ajuste en cada país |
+
+Desde la 3.2.2 la app muestra tres planes (aprobados por nando el 23/12/2026). Agrega a la **misma** suscripción estos dos planes base, con renovación automática:
+
+| Plan base → ID | Período de facturación | Precio |
+|---|---|---|
+| `semestral` (exacto) | 6 meses | US$ 14,99 |
+| `anual` (exacto) | 1 año | US$ 24,99 |
+
+La app solo muestra los planes que estén activos en Google Play. Las versiones anteriores a la 3.2.2 prefieren siempre `mensual`, así que no cambian.
 
 Activa el plan base y la suscripción. Sugerido: **7 días gratis** como oferta del plan `mensual` (Agregar oferta → elegibilidad «Nuevos clientes» → fase «Prueba gratuita», 7 días). La app no necesita cambios: Google muestra la prueba en la pantalla de compra.
 
