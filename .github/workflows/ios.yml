@@ -94,7 +94,7 @@ jobs:
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -qm "Capturas del simulador de $GITHUB_SHA [skip ci] [skip netlify]"
-          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64)" \
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
             push -qf "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" capturas-iphone
         env:
           GH_TOKEN: ${{ github.token }}
