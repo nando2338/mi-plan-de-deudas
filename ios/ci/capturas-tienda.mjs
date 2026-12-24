@@ -137,5 +137,15 @@ for (const id of SUSCRIPCIONES) {
     id: captura.id,
     attributes: { uploaded: true, sourceFileChecksum: createHash("md5").update(revision).digest("hex") },
   });
-  console.log("Plan", id, (await api("GET", `subscriptions/${id}`)).attributes.state);
+  // El estado del plan cambia cuando Apple termina de procesar la captura.
+  let plan, entrega;
+  for (let i = 0; i < 12; i++) {
+    entrega = (await api("GET", `subscriptionAppStoreReviewScreenshots/${captura.id}`)).attributes.assetDeliveryState;
+    plan = (await api("GET", `subscriptions/${id}`)).attributes;
+    if (plan.state !== "MISSING_METADATA") break;
+    await new Promise((ok) => setTimeout(ok, 5000));
+  }
+  const idiomas = (await api("GET", `subscriptions/${id}/subscriptionLocalizations`)).map((t) => `${t.attributes.locale}:${t.attributes.state}`);
+  console.log("Plan", id, plan.state, "captura", entrega?.state, JSON.stringify(entrega?.errors ?? []), idiomas.join(" "), "periodo", plan.subscriptionPeriod);
 }
+for (const t of await api("GET", "subscriptionGroups/22748926/subscriptionGroupLocalizations")) console.log("Grupo", t.attributes.locale, t.attributes.name, t.attributes.state);
