@@ -258,7 +258,7 @@ test("app nativa: avisos de pago — el permiso se pide al tocar el botón y se 
   assert.equal(b.permRequests, 0, "no se pide permiso apenas abre la app");
   const box = h.doc.getElementById("native-reminders");
   assert.equal(h.doc.getElementById("notificaciones-title").textContent, "Avisos de pago en este teléfono");
-  box.querySelector("button").click(); // «Activar avisos»
+  box.querySelector("#native-enabled").click(); // «Recibir avisos de pago»
   await waitFor(() => b.notifs.length > 0, { label: "avisos programados" });
   assert.equal(b.permRequests, 1);
   assert.equal(h.win.localStorage.getItem("mpdd-foreground-notices-enabled-v1"), "true");
@@ -274,7 +274,7 @@ test("app nativa: avisos de pago — el permiso se pide al tocar el botón y se 
   }
   assert.ok(b.notifs.length <= 60);
   // desactivar cancela todo
-  [...box.querySelectorAll("button")][1].click();
+  box.querySelector("#native-enabled").click();
   await waitFor(() => b.notifs.length === 0, { label: "avisos cancelados" });
 });
 
@@ -283,8 +283,9 @@ test("app nativa: si el permiso de notificaciones se niega, no se programa nada 
   b.grant = false;
   const h = nativeApp(b, { storage: { "deudas-lang-v1": "es", "nando-deudas-v1": JSON.stringify([debt("d1", "Tarjeta Uno")]) } });
   await waitFor(() => h.doc.getElementById("native-reminders"), { label: "bloque" });
-  h.doc.getElementById("native-reminders").querySelector("button").click();
+  h.doc.getElementById("native-enabled").click();
   await waitFor(() => /permiso de notificaciones/.test(h.doc.querySelector("#native-reminders .status").textContent), { label: "mensaje" });
+  assert.equal(h.doc.getElementById("native-enabled").checked, false, "el interruptor vuelve a apagado");
   assert.equal(b.notifs.length, 0);
   assert.notEqual(h.win.localStorage.getItem("mpdd-foreground-notices-enabled-v1"), "true");
 });

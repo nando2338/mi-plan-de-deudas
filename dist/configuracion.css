@@ -1,0 +1,63 @@
+/* 3.2.3: Configuración (pestaña «Más») como menú corto con una pantalla por tema. */
+.cfg-bar{display:none}
+.cfg-view header{padding-bottom:18px}.cfg-view header .top{display:none}
+.cfg-view .cfg-bar{display:flex;align-items:center;gap:6px;min-height:44px;max-width:640px;margin:auto}
+.cfg-bar h2{margin:0;font-size:26px;line-height:1.2;color:#fff}.cfg-bar h2:focus{outline:none}
+.cfg-back{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-left:-12px;padding:0;border:0;border-radius:10px;background:none;color:#fff}
+.cfg-back[hidden]{display:none}.cfg-back .cfg-icon{width:26px;height:26px;color:#fff;stroke-width:2.2}
+.cfg-back:focus-visible{outline:2px solid #d6edb2;outline-offset:-2px}
+.cfg-view .wrap{margin-top:0;padding-top:18px}
+#view-more{max-width:640px;margin:auto}
+#view-more.cfg-inside>:not(.more-settings){display:none!important}
+.more-settings.cfg{padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+.more-settings.cfg>h2,.cfg-page>h3:first-child,#cfg-respaldo>h3,#membership-section>h3{display:none}
+.cfg [hidden]{display:none!important}
+
+/* menú */
+.cfg-menu{display:flex;flex-direction:column;gap:22px;font-size:16px}
+.cfg-group{overflow:hidden;border:1px solid var(--line);border-radius:16px;background:#fff}
+.cfg-row{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 14px;border:0;background:none;color:var(--ink);font-size:16px;text-align:left;text-decoration:none}
+.cfg-row+.cfg-row{border-top:1px solid #edf1ed}
+button.cfg-row:active,a.cfg-row:active{background:#f1f5ee}
+.cfg-row:focus-visible,.cfg-premium:focus-visible,.cfg-actions button:focus-visible,.cfg .switch button:focus-visible{outline:3px solid #146a55;outline-offset:-3px}
+.cfg-label{flex:1;min-width:0;overflow-wrap:anywhere}
+.cfg-icon{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#146a55}
+.cfg-next{width:18px;height:18px;color:#657875;stroke-width:2.2}
+.cfg-value,.cfg-sub{color:#4f625f;font-size:15px}
+.more-settings .cfg-title{margin:0 0 8px 4px;font-size:14px;color:#4f625f}
+.cfg-note{margin:8px 4px 0;font-size:13.5px;color:#4f625f}
+.cfg-danger,.cfg-danger .cfg-icon{color:#a8321f}.cfg-danger{font-weight:650}
+.cfg .switch{display:flex;flex:none;border-radius:11px;padding:3px}
+.cfg .switch button{min-width:46px;min-height:40px;padding:0 8px;border-radius:9px;font-size:14px;color:#4f625f}
+.cfg .switch button.active{color:#146a55}
+.cfg-invite{padding:16px}.cfg-invite strong{font-size:18px}.cfg-invite p{margin:4px 0 14px;font-size:14.5px;color:#4f625f}
+.cfg-actions{display:flex;flex-wrap:wrap;gap:10px}
+.cfg-actions button{flex:1 1 120px;min-height:48px;padding:0 12px;border:1px solid #cfdcd2;border-radius:12px;background:#fff;color:#176849;font-size:16px;font-weight:700}
+.cfg-actions .cfg-register{border-color:#f3c969;background:#f3c969;color:#1f2a1d}
+.cfg-account{min-height:76px}.cfg-initial{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#176849;color:#fff;font-size:20px;font-weight:700}
+.cfg-email,.cfg-sub{display:block}.cfg-email{font-weight:700}
+.cfg-premium{display:flex;align-items:center;gap:12px;width:100%;padding:16px;border:0;border-radius:16px;background:#146a55;color:#e3f2dc;font-size:14.5px;text-align:left}
+.cfg-premium strong{display:block;font-size:18px;color:#fff}
+.cfg-cta{flex:none;padding:10px 14px;border-radius:10px;background:#f3c969;color:#1f2a1d;font-size:15px;font-weight:700}
+
+/* pantallas */
+.cfg-page{font-size:16px}
+.cfg-page .label,.cfg-page .notice{font-size:14.5px;line-height:1.45;color:#4f625f}
+.cfg-page>#account-root,.cfg-page>.settings-block{margin:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.cfg-page .settings-block>:first-child,#account-root>:first-child{margin-top:0}
+.cfg-page .settings-block .actions button,.cfg-page>.tools button,#account-root .actions button{min-height:48px;padding:0 16px;border-radius:12px;font-size:16px;font-weight:700}
+.cfg-page .settings-block .actions,#account-root .actions{flex-wrap:wrap}#account-root .actions button{flex:1 1 auto}.cfg-page .settings-block .actions button{flex:1 1 auto}
+#cfg-exportar #csv-export,#cfg-calendario #ics-download{border-color:#176849;background:#176849;color:#fff}
+.cfg-page .notice{margin:0 0 16px}
+.cfg-page>.tools{flex-direction:column;gap:10px;margin:0}
+.cfg-page>.tools button{width:100%;margin:0;border:1px solid #cfdcd2;background:#fff;color:#176849;text-decoration:none}
+.cfg-page>.tools #export{border-color:#176849;background:#176849;color:#fff}
+#cfg-respaldo #ad-privacy{display:none} /* está en el menú: «Privacidad de los anuncios» */
+#membership-plan{margin-top:0;font-size:18px}
+/* con sesión: las acciones de la cuenta como lista */
+.cfg-signed #account-root>.label:first-child,.cfg-signed #account-root>.legal-links{display:none}
+.cfg-signed #account-root .account-actions{flex-direction:column;gap:0;margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cfg-signed #account-root .account-actions button{width:100%;min-height:52px;padding:8px 16px;border:0;border-radius:0;background:#fff;color:var(--ink);font-weight:500;text-align:left}
+.cfg-signed #account-root .account-actions button+button{border-top:1px solid #edf1ed}
+.cfg-signed #account-root .danger{width:100%;color:#a8321f}
+@media(max-width:360px){.cfg-row{gap:9px;padding:8px 10px}.cfg .switch button{min-width:42px;padding:0 6px;font-size:13px}}

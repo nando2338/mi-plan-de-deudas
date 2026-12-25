@@ -7,7 +7,6 @@
   const S = window.MPDDSchedule;
   if (!more || !S) return;
   const T = {
-    currencyNote: "La moneda elegida se usa por defecto al crear deudas nuevas. Cada deuda conserva su propia moneda y los totales nunca se mezclan.",
     remTitle: "Notificaciones",
     remEnable: "Recordarme mis pagos",
     remTime: "Hora del aviso",
@@ -95,10 +94,6 @@
       return [];
     }
   };
-
-  /* Currency: default for new debts. */
-  const sw = more.querySelector(".switch");
-  if (sw) sw.after(el("p", "label currency-note", T.currencyNote));
 
   /* Notificaciones (1.4): web push from the account's server, the in-app notices,
      reminder time and lead days (same local keys as 1.2, synced to push_settings),
@@ -461,6 +456,8 @@
   remTitle.id = "notificaciones-title";
   const calTitle = el("h3", "", T.icsTitle);
   const csvTitle = el("h3", "", T.csvTitle);
+  calTitle.id = "calendario-title";
+  csvTitle.id = "csv-title";
   if (backupTitle) backupTitle.before(remTitle, rem, calTitle, cal, csvTitle, csv);
   else more.append(remTitle, rem, calTitle, cal, csvTitle, csv);
 })();

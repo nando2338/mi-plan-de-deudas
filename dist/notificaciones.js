@@ -76,9 +76,7 @@
         if (win.MPDDAccount.ask("notifications") !== false) return;
       } catch (_) {}
     }
-    if (typeof win.MPDDNavigate === "function") win.MPDDNavigate("more");
-    const a = win.document && win.document.getElementById("account-title");
-    if (a && a.scrollIntoView) a.scrollIntoView({ block: "start" });
+    if (win.MPDDSettings) win.MPDDSettings.open("cuenta");
   }
   function b64ToBytes(s) {
     const b64 = String(s).replace(/-/g, "+").replace(/_/g, "/");

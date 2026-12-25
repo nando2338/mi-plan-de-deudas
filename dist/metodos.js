@@ -302,6 +302,17 @@
     const d = m.debts.find((x) => x.id === id);
     return d ? d.name : "";
   };
+  /* 3.2.4: en la app, los resultados y el uso de los dos métodos son parte de Premium (ver premium.js).
+     Con un plan ya guardado, su método sigue abierto y el otro lleva candado. */
+  const isLocked = (m, method) => !!window.MPDDPremium && window.MPDDPremium.methodLocked(method, m.plan && m.plan.method);
+  const premiumTag = () => raw("span", "\u{1F512} Premium", "premium-tag");
+  function lockedCard(method, recommended) {
+    const c = el("article", "met-card met-locked" + (recommended ? " recommended" : ""));
+    c.dataset.method = method;
+    c.append(el("h3", "", label(method)), premiumTag(), el("p", "label", method === "snowball" ? T.snowballHow : T.avalancheHow));
+    if (recommended) c.append(el("span", "plan-chip", T.recommended));
+    return c;
+  }
   const approxPill = () => el("span", "pill met-approx", T.approx);
 
   /* ---------------- rendering ---------------- */
@@ -367,7 +378,8 @@
     pay.append(el("span", "", m.plan ? T.planPayment : T.minPayment), " ", raw("strong", fmt(m.payment, m.cur)));
     if (m.approx) pay.append(" ", approxPill());
     src.append(pay);
-    if (!m.plan) {
+    const allLocked = isLocked(m, "avalanche") && isLocked(m, "snowball");
+    if (!m.plan && !allLocked) {
       const n = el("div", "notice met-noplan");
       n.append(el("p", "", T.noPlan), btn(T.buildPlan, "save", () => window.MPDDPlan && window.MPDDPlan.open()));
       src.append(n);
@@ -398,6 +410,14 @@
     }
     root.append(src);
     if (!m.debts.length) return;
+    if (allLocked) {
+      const cards = el("div", "met-cards");
+      cards.append(lockedCard("avalanche"), lockedCard("snowball"));
+      const offer = el("div", "met-offer");
+      offer.append(window.MPDDPremium.offer());
+      root.append(cards, offer);
+      return;
+    }
 
     // Results area (cards + summary), updated in place by the slider.
     const cards = el("div", "met-cards");
@@ -468,17 +488,25 @@
     const res = run(m, state.extra);
     const base = state.extra > 0 ? run(m, 0) : res;
     const chosen = chosenMethod(m);
+    const methodsNow = ["snowball", "avalanche"];
+    const open = methodsNow.filter((x) => !isLocked(m, x)); // sin Premium, solo el método del plan guardado
+    const locked = open.length < 2;
+    const shown = locked ? open[0] : chosen;
     const unit = m.cur === "COP" ? 1 : 0.01;
     // Cards.
-    parts.cards.replaceChildren(card(m, "snowball", res.snowball, state.motive === "fast"), card(m, "avalanche", res.avalanche, state.motive === "cheap"));
+    const recommendedNow = (x) => state.motive === (x === "snowball" ? "fast" : "cheap");
+    parts.cards.replaceChildren(...methodsNow.map((x) => (open.includes(x) ? card(m, x, res[x], recommendedNow(x)) : lockedCard(x, recommendedNow(x)))));
+    const lockedNow = parts.cards.querySelector(".met-locked");
+    if (lockedNow) lockedNow.append(window.MPDDPremium.offer());
     // Summary.
-    parts.summary.replaceChildren(...summaryLines(m, res, unit));
+    parts.summary.hidden = locked;
+    parts.summary.replaceChildren(...(locked ? [] : summaryLines(m, res, unit)));
     // Slider.
     parts.val.textContent = "+ " + fmt(state.extra, m.cur);
     parts.sl.setAttribute("aria-valuetext", fmt(state.extra, m.cur));
-    parts.moreText.replaceChildren(...moreLine(m, base[chosen], res[chosen], chosen, unit));
+    parts.moreText.replaceChildren(...moreLine(m, base[shown], res[shown], shown, unit));
     // Timeline.
-    parts.timeline.replaceChildren(el("h3", "", T.timeline), timelineFor(m, "snowball", res.snowball), timelineFor(m, "avalanche", res.avalanche));
+    parts.timeline.replaceChildren(el("h3", "", T.timeline), ...open.map((x) => timelineFor(m, x, res[x])));
     // Recommendation and final buttons.
     parts.rec.replaceChildren();
     if (state.motive) parts.rec.append(el("span", "", state.motive === "fast" ? T.recSnow : T.recAva));
@@ -492,14 +520,7 @@
       }
       const b = btn(method === "snowball" ? T.useSnow : T.useAva, (recommended || !state.motive ? "save" : "ghost") + " met-use", () => useMethod(method, b));
       b.dataset.method = method;
-      // 3.2: marca «Premium» cuando usar bola de nieve en el plan requiere Premium.
-      const cap = window.Capacitor;
-      const inApp = !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()); // en la web la bola de nieve es gratis
-      if (method === "snowball" && inApp && !(window.MPDDMembership && window.MPDDMembership.isPremium())) {
-        const tag = el("span", "premium-tag", "Premium");
-        tag.dataset.localizedOutput = "true";
-        b.append(" ", tag);
-      }
+      if (!open.includes(method)) b.append(" ", premiumTag());
       parts.final.append(b);
     }
     parts.status.textContent = state.status || "";
@@ -630,7 +651,7 @@
     }
     const r = await window.MPDDPlan.setMethod(method);
     if (r && r.error === "premium") {
-      // 3.2: bola de nieve en el plan es parte de Premium.
+      // 3.2: usar el método en el plan es parte de Premium.
       if (button.isConnected) button.disabled = false;
       state.status = null;
       refresh(true);

@@ -211,4 +211,4 @@ Ver la lista completa en `ANDROID.md`. En el celular, con el APK instalado:
 2. Botón atrás: cierra un diálogo, luego el menú del perfil; en Inicio sale de la app.
 3. Más → Política de privacidad / Términos / Eliminar cuenta: se abren en el navegador.
 4. Crear cuenta con un correo real: el enlace del correo abre la app y entra a la sesión. Lo mismo con «Olvidé mi contraseña» (pantalla de nueva contraseña).
-5. Más → Avisos de pago en este teléfono → Activar avisos: pide el permiso y programa los avisos; cierra la app y espera la hora del aviso.
+5. Más → Avisos de pago → Recibir avisos de pago: pide el permiso y programa los avisos; cierra la app y espera la hora del aviso.

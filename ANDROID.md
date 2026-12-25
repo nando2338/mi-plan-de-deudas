@@ -77,7 +77,7 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 1. En GitHub → **Actions → Android →** la última ejecución en verde → **Artifacts → `solvipath-debug-apk`** (se descarga un `.zip`; descomprímelo para sacar `app-debug.apk`).
 2. Pasa el `.apk` al celular (descargándolo directo desde el celular con GitHub, o por cable/Drive).
 3. Ábrelo desde **Archivos**. Android pedirá **permitir instalar apps de esta fuente** (Ajustes → «Instalar apps desconocidas» para el navegador o Archivos): acéptalo solo para esta instalación.
-4. Abre **SolviPath**. Para probar los avisos: **Más → Avisos de pago en este teléfono → Activar avisos** (ahí aparece el permiso de notificaciones).
+4. Abre **SolviPath**. Para probar los avisos: **Más → Avisos de pago → Recibir avisos de pago** (ahí aparece el permiso de notificaciones).
 5. Para quitar la app de prueba: mantén pulsado el ícono → Desinstalar. El APK de depuración no sirve para Google Play.
 
 ## Decisiones técnicas
@@ -86,7 +86,7 @@ Ficha de la tienda, clasificación de contenido, seguridad de los datos, políti
 - **Avisos con la app cerrada**: se programan en el teléfono hasta 60 avisos de los próximos 45 días y se reprograman al abrir la app, al cambiar deudas/pagos/gastos o los ajustes. Si no abres la app en más de ~45 días, se acaban.
 - **Sin service worker** dentro de la app (Capacitor ya sirve los archivos locales). Las actualizaciones llegan al publicar una versión nueva de la app.
 - `android:allowBackup="false"`: los datos y la sesión no se copian a copias de seguridad de Google.
-- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.1.
+- `versionCode` = número de ejecución del workflow; `versionName` = 3.2.4.
 - En la web `ADS_ENABLED` sigue en `false`: no hay anuncios en www.solvipath.com. Premium se compra solo dentro de la app de Android, con Google Play Billing (desde la 3.2).
 
 ## Anuncios (AdMob, desde la 3.1)
@@ -114,7 +114,7 @@ Los avisos de pago llegan con la app cerrada y cada uno suma 1 al número del í
 
 ## Premium mensual (Google Play Billing, desde la 3.2)
 
-Premium incluye dos cosas: **sin anuncios** y **usar el método bola de nieve en «Tu plan de pagos»**. Comparar los métodos y ver la vista previa con bola de nieve sigue siendo gratis; lo que pide Premium es guardar el plan con ese método. Quien ya tenía un plan guardado con bola de nieve antes de la 3.2 lo conserva. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
+Premium incluye dos cosas: **sin anuncios** y, desde la 3.2.4, **los métodos avalancha y bola de nieve** (sus resultados en Métodos y armar «Tu plan de pagos» con ellos). Gratis quedan las deudas, los gastos fijos, los avisos, el calendario, el gráfico y, en el asistente del plan, cuánto queda libre al mes y los pagos mínimos. Quien ya tenía un plan guardado lo conserva con su método. Es una suscripción mensual de Google Play ligada a la **cuenta de SolviPath** (hay que iniciar sesión para comprar), así se conserva al cambiar de celular.
 
 Cómo funciona:
 
@@ -142,6 +142,15 @@ Límite conocido: un reembolso o una cancelación hecha por Google no quita Prem
 | Plan base → ID | `mensual` (exacto) |
 | Tipo | Renovación automática, período de facturación **1 mes** |
 | Precio | **US$ 2,99** al mes (decidido el 20/12/2026). Usa «Convertir precios» para que Google lo ajuste en cada país |
+
+Desde la 3.2.2 la app muestra tres planes (aprobados por nando el 23/12/2026). Agrega a la **misma** suscripción estos dos planes base, con renovación automática:
+
+| Plan base → ID | Período de facturación | Precio |
+|---|---|---|
+| `semestral` (exacto) | 6 meses | US$ 14,99 |
+| `anual` (exacto) | 1 año | US$ 24,99 |
+
+La app solo muestra los planes que estén activos en Google Play. Las versiones anteriores a la 3.2.2 prefieren siempre `mensual`, así que no cambian.
 
 Activa el plan base y la suscripción. Sugerido: **7 días gratis** como oferta del plan `mensual` (Agregar oferta → elegibilidad «Nuevos clientes» → fase «Prueba gratuita», 7 días). La app no necesita cambios: Google muestra la prueba en la pantalla de compra.
 

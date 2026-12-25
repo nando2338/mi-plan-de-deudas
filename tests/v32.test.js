@@ -177,9 +177,9 @@ test("app con sesión: compra Premium mensual, el servidor la valida y se quitan
   const { h, uid } = await signedIn(b, server);
   await waitFor(() => h.doc.getElementById("premium-buy") && !h.doc.getElementById("premium-buy").disabled, { label: "botón de compra" });
   const btn = h.doc.getElementById("premium-buy");
-  assert.equal(btn.textContent, "Quitar anuncios · US$ 2,99 al mes");
+  assert.equal(btn.textContent, "Mensual US$ 2,99 al mes Suscribirme");
   assert.ok(h.doc.getElementById("premium-restore"), "Restaurar compra");
-  assert.match(h.doc.querySelector(".premium-info").textContent, /Se renueva cada mes hasta que la canceles en Google Play/);
+  assert.match(h.doc.querySelector(".premium-info").textContent, /Se renueva al final de cada periodo hasta que la canceles en Google Play/);
   assert.equal(h.doc.getElementById("membership-remove-ads"), null, "ya no está el botón «Próximamente»");
   btn.click();
   await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "Premium activo" });
@@ -197,6 +197,19 @@ test("app con sesión: compra Premium mensual, el servidor la valida y se quitan
   await waitFor(() => b.names().includes("manageSubscriptions"), { label: "Google Play" });
   const writes = server.calls.filter((x) => x[0] === "table" && x[1] === "membresias" && x[2] !== "select");
   assert.equal(writes.length, 0, "el navegador nunca escribe en membresias");
+});
+
+test("app con sesión: los planes de 6 meses y anual son planes base de la misma suscripción", async () => {
+  const b = bridge({
+    products: ["anual", "mensual", "semestral"].map((identifier, i) => ({ identifier, planIdentifier: "solvipath_premium", price: [24.99, 2.99, 14.99][i], priceString: ["24,99", "2,99", "14,99"][i] })),
+  });
+  const { h } = await signedIn(b, serverWith({ "tok-nuevo": true }));
+  await waitFor(() => h.doc.getElementById("premium-buy-6") && h.doc.getElementById("premium-restore"), { label: "planes" });
+  assert.equal(h.doc.querySelectorAll(".premium-plan").length, 3);
+  h.doc.getElementById("premium-buy-6").click();
+  await waitFor(() => h.win.MPDDMembership.isPremium(), { label: "Premium activo" });
+  const opts = b.calls.find((c) => c[0] === "purchaseProduct")[1];
+  assert.deepEqual([opts.productIdentifier, opts.planIdentifier], ["solvipath_premium", "semestral"]);
 });
 
 test("app con sesión: al abrir, las suscripciones activas del teléfono se envían al servidor (renovación)", async () => {
@@ -235,8 +248,8 @@ test("app: compra cancelada por la persona no muestra error; compra pendiente av
 
 test("app sin sesión: no compra; pide iniciar sesión (ES y EN)", async () => {
   for (const [storage, msg, label] of [
-    [ES, "Inicia sesión o crea una cuenta (arriba, en Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.", "Quitar anuncios · US$ 2,99 al mes"],
-    [EN, "Sign in or create an account (above, in Account) to subscribe. That way your Premium is kept even if you change phones.", "Remove ads · US$ 2,99 per month"],
+    [ES, "Inicia sesión o crea una cuenta (en Más → Cuenta) para suscribirte. Así tu Premium queda guardado aunque cambies de celular.", "Mensual US$ 2,99 al mes Suscribirme"],
+    [EN, "Sign in or create an account (in More → Account) to subscribe. That way your Premium is kept even if you change phones.", "Monthly US$ 2,99 per month Subscribe"],
   ]) {
     const b = bridge();
     const h = load({ beforeParse: b.install, storage });

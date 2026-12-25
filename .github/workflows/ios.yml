@@ -1,0 +1,170 @@
+# App de iPhone (Capacitor).
+#   - simulador: compila sin firma, abre la app con datos de ejemplo y guarda capturas. Corre en cada cambio.
+#   - app-store: archiva, firma y sube a App Store Connect (TestFlight). Solo a mano y con los 4 Secrets de IOS.md.
+name: iPhone
+
+on:
+  workflow_dispatch:
+    inputs:
+      subir:
+        description: "Subir a App Store Connect (TestFlight)"
+        type: boolean
+        default: false
+      prueba:
+        description: "Solo pasar a la rama las capturas de esta ejecución (id)"
+        type: string
+      capturas:
+        description: "Subir las capturas de ios/tienda a la ficha"
+        type: boolean
+        default: false
+  push:
+    branches: [ios-app]
+    paths:
+      - "ios/**"
+      - "dist/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}-${{ inputs.subir && 'subir' || inputs.capturas && 'capturas' || inputs.prueba && 'rama' || 'simulador' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  simulador:
+    if: ${{ !inputs.subir && !inputs.capturas && !inputs.prueba }}
+    runs-on: macos-26-intel # las Mac arm64 de GitHub pasan horas sin cupo; para el simulador da igual
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Agregar la prueba automática y los anuncios de prueba (solo simulador)
+        run: |
+          sed -i '' 's#ca-app-pub-5613295828939818/1500015278#ca-app-pub-3940256099942544/2934735716#' ios/App/App/public/admob.js
+          sed -i '' 's#ca-app-pub-5613295828939818~7642430993#ca-app-pub-3940256099942544~1458002511#' ios/App/App/Info.plist
+          grep -q 3940256099942544 ios/App/App/Info.plist
+          cp ios/ci/smoke.js ios/App/App/public/smoke.js
+          sed -i '' 's#</body>#<script src="/smoke.js" defer></script></body>#' ios/App/App/public/index.html
+          grep -c smoke.js ios/App/App/public/index.html
+      - name: Compilar para el simulador
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -60
+      - name: Abrir la app y tomar capturas
+        run: bash ios/ci/simulador.sh build/Build/Products/Debug-iphonesimulator/App.app capturas
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-iphone
+          path: capturas
+
+  # Va aparte y en Linux: el push desde la Mac se quedaba colgado. Datos de ejemplo; un solo commit que se reemplaza.
+  rama-capturas:
+    needs: simulador
+    if: ${{ always() && !inputs.subir && !inputs.capturas }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # solo para la rama «capturas-iphone»
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: capturas-iphone
+          path: capturas
+          run-id: ${{ inputs.prueba || github.run_id }}
+          github-token: ${{ github.token }}
+      - name: Dejar las capturas en la rama «capturas-iphone»
+        run: |
+          cd capturas
+          git init -q -b capturas-iphone
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Capturas del simulador de $GITHUB_SHA [skip ci] [skip netlify]"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push -qf "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" capturas-iphone
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  app-store:
+    if: github.event_name == 'workflow_dispatch' && inputs.subir
+    runs-on: macos-26-intel # no espera al simulador: subir solo un commit que ya pasó esa prueba
+    timeout-minutes: 60
+    env:
+      APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+      APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+      APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - name: Comprobar los Secrets
+        run: |
+          for v in APPSTORE_KEY_P8 APPSTORE_KEY_ID APPSTORE_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || { echo "::error::Falta el Secret $v. Ver IOS.md."; exit 1; }
+          done
+      - uses: actions/checkout@v4
+      - name: Comprobar que los anuncios no son de prueba
+        run: |
+          if grep -q 'ca-app-pub-3940256099942544' ios/App/App/Info.plist || grep -q 'IOS_BANNER_ID = "ca-app-pub-3940256099942544' dist/admob.js; then
+            echo "::error::Faltan los IDs de AdMob para iPhone. Ver IOS.md."; exit 1
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Archivar, firmar y subir
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$APPSTORE_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$APPSTORE_KEY_ID" -authenticationKeyIssuerID "$APPSTORE_ISSUER_ID")
+          # Se archiva sin firma y se firma al exportar: firmar el archivo pediría un perfil de desarrollo, que exige un iPhone registrado.
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          # Firma local provisional: sin ella, la exportación no vuelve a firmar los frameworks de Google y Apple los rechaza.
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          for f in "$APP"/Frameworks/*; do codesign --force --sign - "$f"; done
+          codesign --force --sign - "$APP"
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
+
+  capturas-tienda:
+    if: github.event_name == 'workflow_dispatch' && inputs.capturas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node ios/ci/capturas-tienda.mjs
+        env:
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}

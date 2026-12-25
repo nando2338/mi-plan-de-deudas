@@ -298,15 +298,7 @@
   }
 
   /* ---------- entry points ---------- */
-  // "Más": its own small section in the settings panel.
-  const more = document.querySelector("#view-more .more-settings");
-  if (more) {
-    const h3 = el("h3", { id: "sug-more-title" }, T.moreTitle);
-    const p = el("p", { class: "label" }, T.moreIntro);
-    const b = el("button", { type: "button", class: "ghost", id: "sug-open-more" }, T.title);
-    b.addEventListener("click", open);
-    more.append(h3, p, b);
-  }
+  // "Más": a row of the settings menu (configuracion.js) that calls MPDDSugerencias.open().
   // Inicio: a discreet text link next to the legal links in the footer.
   const legal = document.querySelector("#view-home .footer.legal-links") || document.querySelector("main .footer.legal-links");
   if (legal) {
