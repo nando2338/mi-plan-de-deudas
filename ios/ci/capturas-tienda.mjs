@@ -46,6 +46,12 @@ async function subirPartes(operaciones, archivo, nombre) {
 }
 const relacion = (nombre, type, id) => ({ [nombre]: { data: { type, id } } });
 
+if (process.env.SOLO_ESTADO === "true") { // solo lee: en qué va la revisión
+  for (const v of await api("GET", `apps/${APP_ID}/appStoreVersions?limit=3`)) console.log("Estado", v.attributes.versionString, v.attributes.appStoreState);
+  for (const e of await api("GET", `reviewSubmissions?filter[app]=${APP_ID}&limit=3`)) console.log("Envío", e.attributes.submittedDate, e.attributes.state);
+  for (const id of SUSCRIPCIONES) console.log("Plan", id, (await api("GET", `subscriptions/${id}`)).attributes.state);
+  process.exit(0);
+}
 const versiones = await api("GET", `apps/${APP_ID}/appStoreVersions?filter[platform]=IOS&filter[appStoreState]=PREPARE_FOR_SUBMISSION,REJECTED,DEVELOPER_REJECTED,METADATA_REJECTED`);
 if (versiones.length !== 1) throw new Error(`Se esperaba 1 versión en preparación y hay ${versiones.length}`);
 console.log("Versión", versiones[0].attributes.versionString);

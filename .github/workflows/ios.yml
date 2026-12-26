@@ -10,6 +10,10 @@ on:
         description: "Subir a App Store Connect (TestFlight)"
         type: boolean
         default: false
+      estado:
+        description: "Solo ver en qué va la revisión de Apple"
+        type: boolean
+        default: false
       prueba:
         description: "Solo pasar a la rama las capturas de esta ejecución (id)"
         type: string
@@ -31,12 +35,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}-${{ inputs.subir && 'subir' || inputs.capturas && 'capturas' || inputs.prueba && 'rama' || 'simulador' }}
+  group: ios-${{ github.ref }}-${{ inputs.subir && 'subir' || inputs.capturas && 'capturas' || inputs.estado && 'estado' || inputs.prueba && 'rama' || 'simulador' }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   simulador:
-    if: ${{ !inputs.subir && !inputs.capturas && !inputs.prueba }}
+    if: ${{ !inputs.subir && !inputs.capturas && !inputs.estado && !inputs.prueba }}
     runs-on: macos-26-intel # las Mac arm64 de GitHub pasan horas sin cupo; para el simulador da igual
     timeout-minutes: 75
     permissions:
@@ -74,7 +78,7 @@ jobs:
   # Va aparte y en Linux: el push desde la Mac se quedaba colgado. Datos de ejemplo; un solo commit que se reemplaza.
   rama-capturas:
     needs: simulador
-    if: ${{ always() && !inputs.subir && !inputs.capturas }}
+    if: ${{ always() && !inputs.subir && !inputs.capturas && !inputs.estado }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -155,7 +159,7 @@ jobs:
             -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
 
   capturas-tienda:
-    if: github.event_name == 'workflow_dispatch' && inputs.capturas
+    if: github.event_name == 'workflow_dispatch' && (inputs.capturas || inputs.estado)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -165,6 +169,7 @@ jobs:
           node-version: 22
       - run: node ios/ci/capturas-tienda.mjs
         env:
+          SOLO_ESTADO: ${{ inputs.estado }}
           APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
           APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
